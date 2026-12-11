@@ -7,17 +7,17 @@ import { hubToken } from "./auth.ts";
 import { hubDir, hubPort, publishHubPort, readHubAccess } from "./connection.ts";
 import { Hub } from "./hub.ts";
 
-test("hub 目录优先用显式覆盖，其次用插件缓存目录，独立运行时回退", () => {
+test("hub 目录优先用显式覆盖，其次用插件数据目录，独立运行时回退", () => {
   const env = {
     DESKMATE_PLUGIN_CACHE_DIR: "/cache",
     DESKMATE_PLUGIN_DATA_DIR: "/data",
   };
   const override = { ...env, BROWSERS_HUB_DIR: "/override" };
   assert.equal(hubDir(override), "/override");
-  assert.equal(hubDir(override, "/context-cache"), "/override");
-  assert.equal(hubDir(env), "/cache/hub");
-  assert.equal(hubDir(env, "/context-cache"), "/context-cache/hub");
-  assert.equal(hubDir({ DESKMATE_PLUGIN_DATA_DIR: "/data" }),
+  assert.equal(hubDir(override, "/context-data"), "/override");
+  assert.equal(hubDir(env), "/data/hub");
+  assert.equal(hubDir(env, "/context-data"), "/context-data/hub");
+  assert.equal(hubDir({ DESKMATE_PLUGIN_CACHE_DIR: "/cache" }),
     join(homedir(), ".deskmate", "cache", "plugins", "browsers", "hub"));
 });
 
@@ -54,11 +54,11 @@ test("发布端口后才能读取连接信息，退出时删除本次发布的�
   }
 });
 
-test("hub 把发起人记录写入选定的缓存目录", (t) => {
-  const cacheDir = mkdtempSync(join(tmpdir(), "browsers-hub-state-"));
-  t.after(() => rmSync(cacheDir, { recursive: true, force: true }));
-  const dir = hubDir({ DESKMATE_PLUGIN_CACHE_DIR: cacheDir });
+test("hub 把发起人记录写入选定的数据目录", (t) => {
+  const dataDir = mkdtempSync(join(tmpdir(), "browsers-hub-state-"));
+  t.after(() => rmSync(dataDir, { recursive: true, force: true }));
+  const dir = hubDir({ DESKMATE_PLUGIN_DATA_DIR: dataDir });
   new Hub(dir).markLaunched("fixture-session", "fixture-agent");
-  assert.deepEqual(JSON.parse(readFileSync(join(cacheDir, "hub", "launched.json"), "utf8")),
+  assert.deepEqual(JSON.parse(readFileSync(join(dataDir, "hub", "launched.json"), "utf8")),
     { "fixture-session": "fixture-agent" });
 });

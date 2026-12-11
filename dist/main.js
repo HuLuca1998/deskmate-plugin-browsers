@@ -2,7 +2,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { hubDir, readHubAccess } from "./hub/connection.js";
 import { readSummary, widgetView } from "./widget.js";
 export async function activate(ctx) {
-    const dir = hubDir(process.env, ctx.cacheDir);
+    const dir = hubDir(process.env, ctx.dataDir);
     ctx.handle("browsers.hubAccess", ()=>readHubAccess(dir));
     let last = "";
     const show = (view)=>{

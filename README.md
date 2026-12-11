@@ -35,7 +35,7 @@
 
 hub 只监听 `127.0.0.1`，并校验 `Host` 以防 DNS 重绑定。CORS 接受 2.0 iframe 的 `Origin: null`、旧的 `deskmate-plugin://browsers` 和显式配置的调试来源。任何 opaque origin 都可能发出 `null`，实际读取、截图和操作请求均需令牌。预检只返回 CORS 响应。
 
-状态目录优先用 `BROWSERS_HUB_DIR`，其次用宿主提供的 `$DESKMATE_PLUGIN_CACHE_DIR/hub`（后台用 `ctx.cacheDir/hub`），最后回退到 `~/.deskmate/cache/plugins/browsers/hub`。hub 优先监听 `BROWSERS_HUB_PORT` 指定的端口。未指定时，`DESKMATE_MODE=normal` 或未设置运行模式用 `47981`，`dev` 和 `test` 用 `0` 让系统分配端口。
+hub 的令牌、端口和发起人记录存放在状态目录。状态目录优先用 `BROWSERS_HUB_DIR`，其次用宿主提供的 `$DESKMATE_PLUGIN_DATA_DIR/hub`（后台用 `ctx.dataDir/hub`），最后回退到 `~/.deskmate/cache/plugins/browsers/hub`。由宿主提供数据目录时，清缓存不会删除 hub 的状态文件。hub 优先监听 `BROWSERS_HUB_PORT` 指定的端口。未指定时，`DESKMATE_MODE=normal` 或未设置运行模式用 `47981`，`dev` 和 `test` 用 `0` 让系统分配端口。
 
 hub 监听成功后原子写入实际端口到 `port` 文件，正常退出时删除它。`port` 和随机令牌文件 `http-token` 的权限均为 `0600`。后台每次连接或重连 SSE 时读取这两个文件，尚未就绪时每 3 秒重试。菜单页用 `ctx.call("browsers.hubAccess")` 从自己的后台取得端口和令牌，通过 `Authorization: Bearer <token>` 发送。原生 EventSource 无法设置请求头，因此仅 `GET /api/events` 也接受 `token` 查询参数。
 

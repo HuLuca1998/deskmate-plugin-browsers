@@ -1,6 +1,6 @@
 import { activate, readWidgetEvents } from "./main.ts";
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -58,10 +58,12 @@ test("Node 后台拆分 SSE 分块，忽略无效汇总并更新组件", async (
   assert.deepEqual(views, [widgetView(summary)]);
 });
 
-test("后台在 hub 监听前显示离线并等端口，页面调用每次重新读取", async (t) => {
-  const cacheDir = mkdtempSync(join(tmpdir(), "browsers-widget-"));
-  const dir = join(cacheDir, "hub");
-  t.after(() => rmSync(cacheDir, { recursive: true, force: true }));
+test("后台等待 hub 发布端口，清缓存后页面仍能读取连接信息", async (t) => {
+  const root = mkdtempSync(join(tmpdir(), "browsers-widget-"));
+  const dataDir = join(root, "data");
+  const cacheDir = join(root, "cache");
+  const dir = join(dataDir, "hub");
+  t.after(() => rmSync(root, { recursive: true, force: true }));
   const fetchMock = t.mock.method(globalThis, "fetch", () => { throw new Error("Unexpected fetch"); });
   const originalOverride = process.env.BROWSERS_HUB_DIR;
   delete process.env.BROWSERS_HUB_DIR;
@@ -71,7 +73,7 @@ test("后台在 hub 监听前显示离线并等端口，页面调用每次重新
   let access: ((params: unknown) => unknown) | undefined;
   const views: Record<string, unknown>[] = [];
   await activate({
-    cacheDir,
+    dataDir,
     handle(method, fn) {
       assert.equal(method, "browsers.hubAccess");
       access = fn;
@@ -95,6 +97,11 @@ test("后台在 hub 监听前显示离线并等端口，页面调用每次重新
   const token = hubToken(dir);
   const clear = publishHubPort(dir, 54321);
   assert.deepEqual(access(null), { port: 54321, token });
+  for (let round = 1; round <= 2; round++) {
+    mkdirSync(cacheDir);
+    rmSync(cacheDir, { recursive: true });
+    assert.deepEqual(access(null), { port: 54321, token }, `第 ${round} 次清缓存`);
+  }
   clear();
   assert.equal(access(null), null);
 });

@@ -2,8 +2,8 @@ import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, statSync, wri
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { readHubToken } from "./auth.js";
-export function hubDir(env = process.env, cacheDir = env.DESKMATE_PLUGIN_CACHE_DIR) {
-    return env.BROWSERS_HUB_DIR ?? (cacheDir === undefined ? join(homedir(), ".deskmate", "cache", "plugins", "browsers", "hub") : join(cacheDir, "hub"));
+export function hubDir(env = process.env, dataDir = env.DESKMATE_PLUGIN_DATA_DIR) {
+    return env.BROWSERS_HUB_DIR ?? (dataDir === undefined ? join(homedir(), ".deskmate", "cache", "plugins", "browsers", "hub") : join(dataDir, "hub"));
 }
 export function hubPort(env = process.env) {
     if (env.BROWSERS_HUB_PORT !== undefined) return Number(env.BROWSERS_HUB_PORT);

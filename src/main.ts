@@ -8,7 +8,7 @@ import { hubDir, readHubAccess } from "./hub/connection.ts";
 import { readSummary, widgetView } from "./widget.ts";
 
 interface HostContext {
-  cacheDir: string;
+  dataDir: string;
   handle(method: string, fn: (params: unknown) => unknown): () => boolean;
   onDispose(fn: () => void | Promise<void>): () => void;
   widgets: {
@@ -17,7 +17,7 @@ interface HostContext {
 }
 
 export async function activate(ctx: HostContext): Promise<void> {
-  const dir = hubDir(process.env, ctx.cacheDir);
+  const dir = hubDir(process.env, ctx.dataDir);
   ctx.handle("browsers.hubAccess", () => readHubAccess(dir));
   let last = "";
   const show = (view: Record<string, unknown>) => {

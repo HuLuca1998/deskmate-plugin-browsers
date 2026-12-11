@@ -3,11 +3,11 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { readHubToken } from "./auth.ts";
 
-export function hubDir(env = process.env, cacheDir = env.DESKMATE_PLUGIN_CACHE_DIR): string {
+export function hubDir(env = process.env, dataDir = env.DESKMATE_PLUGIN_DATA_DIR): string {
   return env.BROWSERS_HUB_DIR ??
-    (cacheDir === undefined
+    (dataDir === undefined
       ? join(homedir(), ".deskmate", "cache", "plugins", "browsers", "hub")
-      : join(cacheDir, "hub"));
+      : join(dataDir, "hub"));
 }
 
 export function hubPort(env = process.env): number {
