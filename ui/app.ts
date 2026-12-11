@@ -6,7 +6,7 @@ import { connect } from "/__deskmate/sdk.js";
 import type { ToastLevel } from "./actions.ts";
 import { createActions, errMsg } from "./actions.ts";
 import type { BrowserRow } from "./api.ts";
-import { listBrowsers, subscribe } from "./api.ts";
+import { listBrowsers, setHubAccess, subscribe } from "./api.ts";
 import { renderCloseModal, renderLightboxModal } from "./modals.ts";
 import { renderDetailBody, renderDetailHeader } from "./render-detail.ts";
 import {
@@ -403,16 +403,15 @@ async function boot(): Promise<void> {
   let initialVisible = true;
   try {
     const ctx = (await connect()) as PageContext;
-    applyTheme(ctx.theme?.());
-    ctx.onTheme?.(applyTheme);
-    if (ctx.ui?.visible) initialVisible = ctx.ui.visible();
-    if (ctx.ui?.onVisibility) {
-      hasHostVisibility = true;
-      ctx.ui.onVisibility((visible) => {
-        if (visible) startSubscription();
-        else stopSubscription();
-      });
-    }
+    applyTheme(ctx.theme());
+    ctx.onTheme(applyTheme);
+    setHubAccess(() => ctx.call<{ token: string; port: number } | null>("browsers.hubAccess"));
+    initialVisible = ctx.ui.visible();
+    hasHostVisibility = true;
+    ctx.ui.onVisibility((visible) => {
+      if (visible) startSubscription();
+      else stopSubscription();
+    });
   } catch {
     // 非宿主环境兜底继续用默认主题
   }

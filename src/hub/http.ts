@@ -1,7 +1,5 @@
-/**
- * 给菜单页和组件的本机接口（Deskmate adr-029 §3）：只听 127.0.0.1，只认插件页面的来源。
- * 浏览器里别的网页带不了这个来源（Origin 由浏览器填），Host 也核对，防 DNS 重绑定。
- */
+/** 本机接口：只听 loopback，校验 Host 防 DNS 重绑定。Origin 用于 CORS，请求靠令牌授权。 */
+import { timingSafeEqual } from "node:crypto";
 import http from "node:http";
 import {
   checkExitIp,
@@ -12,9 +10,9 @@ import {
 } from "./actions.ts";
 import type { Hub } from "./hub.ts";
 
-export const PORT = Number(process.env.BROWSERS_HUB_PORT ?? 47981);
 const ALLOWED = new Set([
   "deskmate-plugin://browsers",
+  "null",
   ...(process.env.BROWSERS_ALLOW_ORIGIN ?? "").split(",").filter(Boolean),
 ]);
 
@@ -53,10 +51,13 @@ const ACTIONS: Record<string, true> = {
   reveal: true,
 };
 
-export function createServer(hub: Hub, port = PORT): http.Server {
-  return http.createServer((req, res) => {
+export function createServer(hub: Hub, token: string): http.Server {
+  const expected = Buffer.from(`Bearer ${token}`);
+  const server = http.createServer((req, res) => {
+    const address = server.address();
     const origin = req.headers.origin;
-    if (!hostOk(req.headers.host, port) || !originOk(origin)) {
+    if (!address || typeof address === "string" ||
+        !hostOk(req.headers.host, address.port) || !originOk(origin)) {
       res.writeHead(403).end();
       return;
     }
@@ -65,7 +66,8 @@ export function createServer(hub: Hub, port = PORT): http.Server {
       res.writeHead(204, {
         "Access-Control-Allow-Origin": o,
         "Access-Control-Allow-Methods": "GET, POST",
-        "Access-Control-Allow-Headers": "Content-Type",
+        "Access-Control-Allow-Headers": "Authorization, Content-Type",
+        Vary: "Origin",
         "Access-Control-Max-Age": "600",
         // Chromium 的本机网络访问预检：插件页面连 127.0.0.1 时可能会问
         "Access-Control-Allow-Private-Network": "true",
@@ -73,13 +75,23 @@ export function createServer(hub: Hub, port = PORT): http.Server {
       res.end();
       return;
     }
-    const url = new URL(req.url ?? "/", `http://127.0.0.1:${port}`);
+    const url = new URL(req.url ?? "/", `http://127.0.0.1:${address.port}`);
+    // EventSource 无法带自定义请求头，只在 SSE 路径接受查询参数。
+    const eventToken = req.method === "GET" && url.pathname === "/api/events"
+      ? url.searchParams.get("token")
+      : null;
+    const authorization = Buffer.from(req.headers.authorization ?? (eventToken ? `Bearer ${eventToken}` : ""));
+    if (authorization.length !== expected.length || !timingSafeEqual(authorization, expected)) {
+      send(res, o, 401, { error: "unauthorized" });
+      return;
+    }
     void route(hub, req, res, url, o).catch((err: unknown) =>
       send(res, o, 500, {
         error: err instanceof Error ? err.message : String(err),
       }),
     );
   });
+  return server;
 }
 
 async function route(

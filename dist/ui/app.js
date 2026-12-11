@@ -1,6 +1,6 @@
 import { connect } from "/__deskmate/sdk.js";
 import { createActions, errMsg } from "./actions.js";
-import { listBrowsers, subscribe } from "./api.js";
+import { listBrowsers, setHubAccess, subscribe } from "./api.js";
 import { renderCloseModal, renderLightboxModal } from "./modals.js";
 import { renderDetailBody, renderDetailHeader } from "./render-detail.js";
 import { renderBrowserList, renderEmptyOrDown, renderFilterBar, renderMobileMenu, renderOfflineBanner, renderShellMarkup, renderTopbar } from "./render-shell.js";
@@ -342,16 +342,15 @@ async function boot() {
     let initialVisible = true;
     try {
         const ctx = await connect();
-        applyTheme(ctx.theme?.());
-        ctx.onTheme?.(applyTheme);
-        if (ctx.ui?.visible) initialVisible = ctx.ui.visible();
-        if (ctx.ui?.onVisibility) {
-            hasHostVisibility = true;
-            ctx.ui.onVisibility((visible)=>{
-                if (visible) startSubscription();
-                else stopSubscription();
-            });
-        }
+        applyTheme(ctx.theme());
+        ctx.onTheme(applyTheme);
+        setHubAccess(()=>ctx.call("browsers.hubAccess"));
+        initialVisible = ctx.ui.visible();
+        hasHostVisibility = true;
+        ctx.ui.onVisibility((visible)=>{
+            if (visible) startSubscription();
+            else stopSubscription();
+        });
     } catch  {}
     if (!hasHostVisibility) {
         document.addEventListener("visibilitychange", ()=>{

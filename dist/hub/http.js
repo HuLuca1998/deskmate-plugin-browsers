@@ -1,8 +1,9 @@
+import { timingSafeEqual } from "node:crypto";
 import http from "node:http";
 import { checkExitIp, closeBrowser, followWindow, front, reveal } from "./actions.js";
-export const PORT = Number(process.env.BROWSERS_HUB_PORT ?? 47981);
 const ALLOWED = new Set([
     "deskmate-plugin://browsers",
+    "null",
     ...(process.env.BROWSERS_ALLOW_ORIGIN ?? "").split(",").filter(Boolean)
 ]);
 export function originOk(origin) {
@@ -28,10 +29,12 @@ const ACTIONS = {
     "exit-ip": true,
     reveal: true
 };
-export function createServer(hub, port = PORT) {
-    return http.createServer((req, res)=>{
+export function createServer(hub, token) {
+    const expected = Buffer.from(`Bearer ${token}`);
+    const server = http.createServer((req, res)=>{
+        const address = server.address();
         const origin = req.headers.origin;
-        if (!hostOk(req.headers.host, port) || !originOk(origin)) {
+        if (!address || typeof address === "string" || !hostOk(req.headers.host, address.port) || !originOk(origin)) {
             res.writeHead(403).end();
             return;
         }
@@ -40,18 +43,28 @@ export function createServer(hub, port = PORT) {
             res.writeHead(204, {
                 "Access-Control-Allow-Origin": o,
                 "Access-Control-Allow-Methods": "GET, POST",
-                "Access-Control-Allow-Headers": "Content-Type",
+                "Access-Control-Allow-Headers": "Authorization, Content-Type",
+                Vary: "Origin",
                 "Access-Control-Max-Age": "600",
                 "Access-Control-Allow-Private-Network": "true"
             });
             res.end();
             return;
         }
-        const url = new URL(req.url ?? "/", `http://127.0.0.1:${port}`);
+        const url = new URL(req.url ?? "/", `http://127.0.0.1:${address.port}`);
+        const eventToken = req.method === "GET" && url.pathname === "/api/events" ? url.searchParams.get("token") : null;
+        const authorization = Buffer.from(req.headers.authorization ?? (eventToken ? `Bearer ${eventToken}` : ""));
+        if (authorization.length !== expected.length || !timingSafeEqual(authorization, expected)) {
+            send(res, o, 401, {
+                error: "unauthorized"
+            });
+            return;
+        }
         void route(hub, req, res, url, o).catch((err)=>send(res, o, 500, {
                 error: err instanceof Error ? err.message : String(err)
             }));
     });
+    return server;
 }
 async function route(hub, req, res, url, o) {
     const p = url.pathname;

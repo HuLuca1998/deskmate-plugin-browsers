@@ -321,7 +321,7 @@ export async function handle(hub, msg) {
                 },
                 serverInfo: {
                     name: "deskmate-browsers",
-                    version: "0.1.0"
+                    version: "0.2.0"
                 }
             });
         case "ping":

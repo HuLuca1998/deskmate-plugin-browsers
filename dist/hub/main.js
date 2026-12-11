@@ -1,12 +1,27 @@
-import { createServer, PORT } from "./http.js";
+import { hubToken } from "./auth.js";
+import { hubDir, hubPort, publishHubPort } from "./connection.js";
+import { createServer } from "./http.js";
 import { Hub } from "./hub.js";
 import { handle } from "./mcp.js";
-const hub = new Hub();
+const dir = hubDir();
+const hub = new Hub(dir);
 hub.watch();
 void hub.refresh();
-const server = createServer(hub);
+const port = hubPort();
+const server = createServer(hub, hubToken(dir));
+let clearPort;
+server.on("listening", ()=>{
+    const address = server.address();
+    if (!address || typeof address === "string") return;
+    try {
+        clearPort = publishHubPort(dir, address.port);
+    } catch (err) {
+        process.stderr.write(`browsers hub port file: ${err}\n`);
+        shutdown(1);
+    }
+});
 function listen() {
-    server.listen(PORT, "127.0.0.1");
+    server.listen(port, "127.0.0.1");
 }
 server.on("error", (err)=>{
     if (err.code === "EADDRINUSE") setTimeout(listen, 10_000).unref();
@@ -37,9 +52,15 @@ async function receive(line) {
     const out = await handle(hub, msg);
     if (out) process.stdout.write(`${JSON.stringify(out)}\n`);
 }
-function shutdown() {
+function shutdown(code = 0) {
+    try {
+        clearPort?.();
+    } catch (err) {
+        process.stderr.write(`browsers hub port file: ${err}\n`);
+    }
     hub.stop();
     server.close();
-    process.exit(0);
+    process.exit(code);
 }
-process.on("SIGTERM", shutdown);
+process.on("SIGTERM", ()=>shutdown());
+process.on("SIGINT", ()=>shutdown());

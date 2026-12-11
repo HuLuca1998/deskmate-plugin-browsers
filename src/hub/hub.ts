@@ -3,9 +3,9 @@
  * 经本插件起的会话登记。会话目录有变化才重扫；菜单页开着时才隔几秒取一次标签页；没人看就什么都不做。
  */
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { debugPortOf, listTabs, screenshot } from "./cdp.ts";
+import { hubDir } from "./connection.ts";
 import { MemoryMeter } from "./memory.ts";
 import type { Found } from "./procs.ts";
 import { type BrowserRow, SESSIONS_DIR, scan } from "./scan.ts";
@@ -36,17 +36,7 @@ export class Hub {
   private watcher: fs.FSWatcher | undefined;
   private readonly stateFile: string;
 
-  constructor(
-    stateDir = process.env.BROWSERS_HUB_DIR ??
-      path.join(
-        os.homedir(),
-        ".deskmate",
-        "cache",
-        "plugins",
-        "browsers",
-        "hub",
-      ),
-  ) {
+  constructor(stateDir = hubDir()) {
     this.stateFile = path.join(stateDir, "launched.json");
     try {
       const raw = JSON.parse(

@@ -7,14 +7,14 @@
 - **给 agent 的工具**（MCP）：`browser_list`、`browser_screenshot`、`browser_launch`、`browser_cli`（透传 agent-browser 全部命令）、`browser_close`、`capture_query`（查抓包内容，不打码）。
 - **不浪费性能**：不传画面、不记操作、不定时扫进程。会话目录有变化才扫一次；菜单页开着时才取标签页、量内存。
 
-需要 Deskmate 插件接口 1.12（`engines.deskmate: ^1.12`：清单里 `${plugin}` 和 `keepAlive`）。
+需要 Deskmate 插件接口 2.0（`engines.deskmate: ^2.0`）。菜单页在 sandbox iframe 中运行，清单无需声明主机权限。
 
 ## 结构
 
 | 部分 | 在哪 | 干什么 |
 | --- | --- | --- |
-| hub | `src/hub/` → `dist/hub/main.js` | Node 进程，Deskmate 按清单 `contributes.mcp` 起它（插件开着就在）。stdin/stdout 是 MCP；同时在 `127.0.0.1:47981` 给页面和组件开接口 |
-| 后台 | `src/main.ts` | 沙箱里，只订 hub 的推送，更新组件 |
+| hub | `src/hub/` → `dist/hub/main.js` | Node 进程，Deskmate 按清单 `contributes.mcp` 起它（插件开着就在）。stdin/stdout 是 MCP；同时在本机回环地址给页面和组件开接口 |
+| 后台 | `src/main.ts` | Node 后台，给菜单页提供 hub 连接凭据，并订阅 hub 推送来更新组件 |
 | 菜单页 | `ui/` | 只经 `ui/api.ts` 和 hub 说话 |
 
 ## 怎么认浏览器
@@ -31,7 +31,13 @@
 
 实测 agent-browser 0.27.1：对一个开着的会话发命令时，**不带它起的时候的启动参数**（`--headed`、`--proxy` 等），它会按默认参数把浏览器重启——有头变无头、代理丢掉、页面全没。所以 hub 替谁发命令都从 Chrome 命令行倒推这几样带上（`launchFlags`），发完核对 Chrome 换没换进程号。关浏览器不走 CLI，按进程号关守护进程（它会带着 Chrome 一起退、清掉会话文件），关前都核对进程还是那一个，从不 `pkill`。
 
-## 接口（只认 `Origin: deskmate-plugin://browsers`）
+## 本机 HTTP 接口
+
+hub 只监听 `127.0.0.1`，并校验 `Host` 以防 DNS 重绑定。CORS 接受 2.0 iframe 的 `Origin: null`、旧的 `deskmate-plugin://browsers` 和显式配置的调试来源。任何 opaque origin 都可能发出 `null`，实际读取、截图和操作请求均需令牌。预检只返回 CORS 响应。
+
+状态目录优先用 `BROWSERS_HUB_DIR`，其次用宿主提供的 `$DESKMATE_PLUGIN_CACHE_DIR/hub`（后台用 `ctx.cacheDir/hub`），最后回退到 `~/.deskmate/cache/plugins/browsers/hub`。hub 优先监听 `BROWSERS_HUB_PORT` 指定的端口。未指定时，`DESKMATE_MODE=normal` 或未设置运行模式用 `47981`，`dev` 和 `test` 用 `0` 让系统分配端口。
+
+hub 监听成功后原子写入实际端口到 `port` 文件，正常退出时删除它。`port` 和随机令牌文件 `http-token` 的权限均为 `0600`。后台每次连接或重连 SSE 时读取这两个文件，尚未就绪时每 3 秒重试。菜单页用 `ctx.call("browsers.hubAccess")` 从自己的后台取得端口和令牌，通过 `Authorization: Bearer <token>` 发送。原生 EventSource 无法设置请求头，因此仅 `GET /api/events` 也接受 `token` 查询参数。
 
 | 方法 | 路径 | 回 |
 | --- | --- | --- |
@@ -58,7 +64,17 @@ npm test               # 单测
 npm run build          # 编进 dist/（产物提交进仓库）
 ```
 
-本机调试 hub：`BROWSERS_HUB_PORT=47989 BROWSERS_ALLOW_ORIGIN=http://localhost:5173 node src/hub/main.ts`（stdin 关了它就退）。别的环境变量：`AGENT_BROWSER_HOME`（会话目录）、`AGENT_BROWSER_BIN`、`BROWSERS_HUB_DIR`（hub 自己的状态）。
+独立调试时可以用临时目录，并让系统分配端口（stdin 关了 hub 就退）：
+
+```bash
+scratch=$(mktemp -d)
+mkdir -p "$scratch/sessions"
+DESKMATE_MODE=dev BROWSERS_HUB_DIR="$scratch/hub" BROWSERS_HUB_PORT=0 \
+  AGENT_BROWSER_HOME="$scratch/sessions" \
+  BROWSERS_ALLOW_ORIGIN=http://localhost:5173 node src/hub/main.ts
+```
+
+直接请求调试 hub 时，从 `$scratch/hub` 读取端口和令牌，并在请求中发送令牌。可用 `AGENT_BROWSER_BIN` 指定 agent-browser 可执行文件。
 
 ## 还没做
 

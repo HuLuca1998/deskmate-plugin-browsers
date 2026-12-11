@@ -4,17 +4,32 @@
  * 这个只管 MCP，隔一会儿再试端口（那个退了就接手）。stdin 关了就退出。
  */
 
-import { createServer, PORT } from "./http.ts";
+import { hubToken } from "./auth.ts";
+import { hubDir, hubPort, publishHubPort } from "./connection.ts";
+import { createServer } from "./http.ts";
 import { Hub } from "./hub.ts";
 import { handle } from "./mcp.ts";
 
-const hub = new Hub();
+const dir = hubDir();
+const hub = new Hub(dir);
 hub.watch();
 void hub.refresh();
 
-const server = createServer(hub);
+const port = hubPort();
+const server = createServer(hub, hubToken(dir));
+let clearPort: (() => void) | undefined;
+server.on("listening", () => {
+  const address = server.address();
+  if (!address || typeof address === "string") return;
+  try {
+    clearPort = publishHubPort(dir, address.port);
+  } catch (err) {
+    process.stderr.write(`browsers hub port file: ${err}\n`);
+    shutdown(1);
+  }
+});
 function listen(): void {
-  server.listen(PORT, "127.0.0.1");
+  server.listen(port, "127.0.0.1");
 }
 server.on("error", (err: NodeJS.ErrnoException) => {
   if (err.code === "EADDRINUSE") setTimeout(listen, 10_000).unref();
@@ -48,9 +63,15 @@ async function receive(line: string): Promise<void> {
   if (out) process.stdout.write(`${JSON.stringify(out)}\n`);
 }
 
-function shutdown(): void {
+function shutdown(code = 0): void {
+  try {
+    clearPort?.();
+  } catch (err) {
+    process.stderr.write(`browsers hub port file: ${err}\n`);
+  }
   hub.stop();
   server.close();
-  process.exit(0);
+  process.exit(code);
 }
-process.on("SIGTERM", shutdown);
+process.on("SIGTERM", () => shutdown());
+process.on("SIGINT", () => shutdown());

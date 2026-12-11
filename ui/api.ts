@@ -5,18 +5,15 @@
  * 截图不能直接 <img src> 到 hub：图片请求不带 Origin，hub 会拒。用 shoot() 拿 blob: 地址。
  */
 
-/** 插件页面里固定连本机 hub；浏览器里预览时（不是插件协议）可以用 ?hub=<地址> 换成假的 hub */
-function hubBase(): string {
+/** 无宿主的预览可以用 ?hub=<地址> 换成假的 hub。 */
+function previewHubBase(): string | undefined {
   const loc = (globalThis as { location?: Location }).location;
-  if (loc && loc.protocol !== "deskmate-plugin:") {
+  if (loc) {
     const q = new URLSearchParams(loc.search).get("hub");
     if (q === "self") return loc.origin;
     if (q && /^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(q)) return q;
   }
-  return "http://127.0.0.1:47981";
 }
-
-export const HUB = hubBase();
 
 export interface Tab {
   id: string;
@@ -176,10 +173,31 @@ function errorText(raw: string): string {
   return raw;
 }
 
+let getHubAccess: (() => Promise<{ token: string; port: number } | null>) | undefined;
+
+export function setHubAccess(provider: NonNullable<typeof getHubAccess>): void {
+  getHubAccess = provider;
+}
+
+async function hubAccess() {
+  if (!getHubAccess) {
+    const base = previewHubBase();
+    if (base) return { base };
+    throw new Error("Hub unavailable");
+  }
+  const access = await getHubAccess();
+  if (!access) throw new Error("Hub unavailable");
+  const { token, port } = access;
+  return { base: `http://127.0.0.1:${port}`, token };
+}
+
 async function call(path: string, init?: RequestInit): Promise<Response> {
   let res: Response;
   try {
-    res = await fetch(`${HUB}${path}`, init);
+    const { base, token } = await hubAccess();
+    const headers = new Headers(init?.headers);
+    if (token) headers.set("Authorization", `Bearer ${token}`);
+    res = await fetch(`${base}${path}`, { ...init, headers, redirect: "error" });
   } catch {
     throw new HubError("后台服务没连上：插件刚装好或刚重启时等几秒");
   }
@@ -218,22 +236,46 @@ export async function listBrowsers(): Promise<{
 /**
  * 订变化：hub 有变化就回调（回调里再 listBrowsers）。页面开着时 hub 才去取标签页、量内存，
  * 页面藏起来（onVisibility false）就调返回的函数断开，别让 hub 白干活。
- * connected(false) 时界面显示「后台服务没连上」；EventSource 自己隔 3 秒重连。
+ * connected(false) 时界面显示「后台服务没连上」；断线后隔 3 秒重取令牌并连接。
  */
 export function subscribe(
   onChange: (s: Summary) => void,
   connected: (ok: boolean) => void,
 ): () => void {
-  const es = new EventSource(`${HUB}/api/events?who=page`);
-  es.addEventListener("open", () => connected(true));
-  es.addEventListener("error", () => connected(false));
-  es.addEventListener("changed", (e) => {
+  let stopped = false;
+  let es: EventSource | undefined;
+  let retry: ReturnType<typeof setTimeout> | undefined;
+  async function connectEvents() {
     try {
-      const s = readSummary(JSON.parse(String((e as MessageEvent).data)));
-      if (s) onChange(s);
-    } catch {}
-  });
-  return () => es.close();
+      const { base, token } = await hubAccess();
+      if (stopped) return;
+      const query = new URLSearchParams({ who: "page" });
+      if (token) query.set("token", token);
+      es = new EventSource(`${base}/api/events?${query}`);
+      es.addEventListener("open", () => connected(true));
+      es.addEventListener("error", () => {
+        es?.close();
+        connected(false);
+        if (!stopped) retry = setTimeout(connectEvents, 3000);
+      });
+      es.addEventListener("changed", (e) => {
+        try {
+          const s = readSummary(JSON.parse(String((e as MessageEvent).data)));
+          if (s) onChange(s);
+        } catch {}
+      });
+    } catch {
+      if (stopped) return;
+      connected(false);
+      retry = setTimeout(connectEvents, 3000);
+    }
+  }
+  void connectEvents();
+  return () => {
+    stopped = true;
+    clearTimeout(retry);
+    es?.close();
+  };
 }
 
 export interface Shot {

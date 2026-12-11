@@ -1,13 +1,11 @@
-function hubBase() {
+function previewHubBase() {
     const loc = globalThis.location;
-    if (loc && loc.protocol !== "deskmate-plugin:") {
+    if (loc) {
         const q = new URLSearchParams(loc.search).get("hub");
         if (q === "self") return loc.origin;
         if (q && /^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(q)) return q;
     }
-    return "http://127.0.0.1:47981";
 }
-export const HUB = hubBase();
 const isObj = (v)=>typeof v === "object" && v !== null && !Array.isArray(v);
 const str = (v)=>typeof v === "string" ? v : undefined;
 const num = (v)=>typeof v === "number" && Number.isFinite(v) ? v : undefined;
@@ -123,10 +121,37 @@ function errorText(raw) {
     if (/ECONNREFUSED|timeout|timed out/i.test(raw)) return "连不上这个浏览器的调试口";
     return raw;
 }
+let getHubAccess;
+export function setHubAccess(provider) {
+    getHubAccess = provider;
+}
+async function hubAccess() {
+    if (!getHubAccess) {
+        const base = previewHubBase();
+        if (base) return {
+            base
+        };
+        throw new Error("Hub unavailable");
+    }
+    const access = await getHubAccess();
+    if (!access) throw new Error("Hub unavailable");
+    const { token, port } = access;
+    return {
+        base: `http://127.0.0.1:${port}`,
+        token
+    };
+}
 async function call(path, init) {
     let res;
     try {
-        res = await fetch(`${HUB}${path}`, init);
+        const { base, token } = await hubAccess();
+        const headers = new Headers(init?.headers);
+        if (token) headers.set("Authorization", `Bearer ${token}`);
+        res = await fetch(`${base}${path}`, {
+            ...init,
+            headers,
+            redirect: "error"
+        });
     } catch  {
         throw new HubError("后台服务没连上：插件刚装好或刚重启时等几秒");
     }
@@ -154,16 +179,42 @@ export async function listBrowsers() {
     };
 }
 export function subscribe(onChange, connected) {
-    const es = new EventSource(`${HUB}/api/events?who=page`);
-    es.addEventListener("open", ()=>connected(true));
-    es.addEventListener("error", ()=>connected(false));
-    es.addEventListener("changed", (e)=>{
+    let stopped = false;
+    let es;
+    let retry;
+    async function connectEvents() {
         try {
-            const s = readSummary(JSON.parse(String(e.data)));
-            if (s) onChange(s);
-        } catch  {}
-    });
-    return ()=>es.close();
+            const { base, token } = await hubAccess();
+            if (stopped) return;
+            const query = new URLSearchParams({
+                who: "page"
+            });
+            if (token) query.set("token", token);
+            es = new EventSource(`${base}/api/events?${query}`);
+            es.addEventListener("open", ()=>connected(true));
+            es.addEventListener("error", ()=>{
+                es?.close();
+                connected(false);
+                if (!stopped) retry = setTimeout(connectEvents, 3000);
+            });
+            es.addEventListener("changed", (e)=>{
+                try {
+                    const s = readSummary(JSON.parse(String(e.data)));
+                    if (s) onChange(s);
+                } catch  {}
+            });
+        } catch  {
+            if (stopped) return;
+            connected(false);
+            retry = setTimeout(connectEvents, 3000);
+        }
+    }
+    void connectEvents();
+    return ()=>{
+        stopped = true;
+        clearTimeout(retry);
+        es?.close();
+    };
 }
 export async function shoot(id, tab) {
     const q = tab ? `?tab=${enc(tab)}` : "";

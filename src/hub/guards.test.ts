@@ -69,9 +69,9 @@ test("只认插件页面的来源、本机的 Host", () => {
   assert.equal(originOk("deskmate-plugin://memory"), false);
   assert.equal(originOk("https://evil.example"), false);
   assert.equal(originOk(undefined), false);
-  assert.equal(hostOk("127.0.0.1:47981", 47981), true);
-  assert.equal(hostOk("localhost:47981", 47981), true);
-  assert.equal(hostOk("evil.example:47981", 47981), false);
+  assert.equal(hostOk("127.0.0.1:56321", 56321), true);
+  assert.equal(hostOk("localhost:56321", 56321), true);
+  assert.equal(hostOk("evil.example:56321", 56321), false);
 });
 
 test("标签页：只要页面，藏掉新标签页和扩展，调试地址不是本机的丢掉", () => {

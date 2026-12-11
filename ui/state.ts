@@ -10,11 +10,12 @@ export interface HostTheme {
 }
 
 export interface PageContext {
-  theme?(): HostTheme | undefined;
-  onTheme?(fn: (theme: HostTheme) => void): () => void;
-  ui?: {
-    visible?(): boolean;
-    onVisibility?(fn: (visible: boolean) => void): () => void;
+  call<T = unknown>(method: string, params?: unknown): Promise<T>;
+  theme(): HostTheme | undefined;
+  onTheme(fn: (theme: HostTheme) => void): () => void;
+  ui: {
+    visible(): boolean;
+    onVisibility(fn: (visible: boolean) => void): () => void;
   };
 }
 

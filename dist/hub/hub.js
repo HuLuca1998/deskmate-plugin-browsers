@@ -1,7 +1,7 @@
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { debugPortOf, listTabs, screenshot } from "./cdp.js";
+import { hubDir } from "./connection.js";
 import { MemoryMeter } from "./memory.js";
 import { SESSIONS_DIR, scan } from "./scan.js";
 const TAB_POLL_MS = 4000;
@@ -22,7 +22,7 @@ export class Hub {
     poll;
     watcher;
     stateFile;
-    constructor(stateDir = process.env.BROWSERS_HUB_DIR ?? path.join(os.homedir(), ".deskmate", "cache", "plugins", "browsers", "hub")){
+    constructor(stateDir = hubDir()){
         this.stateFile = path.join(stateDir, "launched.json");
         try {
             const raw = JSON.parse(fs.readFileSync(this.stateFile, "utf8"));
