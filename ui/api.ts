@@ -5,7 +5,18 @@
  * 截图不能直接 <img src> 到 hub：图片请求不带 Origin，hub 会拒。用 shoot() 拿 blob: 地址。
  */
 
-export const HUB = "http://127.0.0.1:47981";
+/** 插件页面里固定连本机 hub；浏览器里预览时（不是插件协议）可以用 ?hub=<地址> 换成假的 hub */
+function hubBase(): string {
+  const loc = (globalThis as { location?: Location }).location;
+  if (loc && loc.protocol !== "deskmate-plugin:") {
+    const q = new URLSearchParams(loc.search).get("hub");
+    if (q === "self") return loc.origin;
+    if (q && /^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(q)) return q;
+  }
+  return "http://127.0.0.1:47981";
+}
+
+export const HUB = hubBase();
 
 export interface Tab {
   id: string;
