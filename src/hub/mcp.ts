@@ -1,0 +1,301 @@
+/**
+ * 给 agent 的 MCP 工具（Deskmate adr-029 §5），经 stdio 交给 Deskmate 的网关。不引第三方库：
+ * 一行一条 JSON-RPC，只认 initialize、tools/list、tools/call、ping。
+ * agent-browser 的全部能力走 browser_cli 透传，它以后出新命令也立刻能用。
+ */
+import { randomBytes } from "node:crypto";
+import { cli, closeBrowser, restarted, sessionArgs } from "./actions.ts";
+import type { Hub } from "./hub.ts";
+import type { BrowserRow } from "./scan.ts";
+
+const PROTOCOL = "2025-06-18";
+
+interface Tool {
+  name: string;
+  description: string;
+  inputSchema: Record<string, unknown>;
+  annotations?: Record<string, unknown>;
+}
+
+const obj = (props: Record<string, unknown>, required: string[] = []) => ({
+  type: "object",
+  properties: props,
+  required,
+  additionalProperties: false,
+});
+
+export const TOOLS: Tool[] = [
+  {
+    name: "browser_list",
+    description:
+      "List every browser started with agent-browser on this machine (any agent, any terminal), plus capture-script browsers and orphans: id, session, headed/headless, proxy and exit IP, capture dir, open tabs.",
+    inputSchema: obj({}),
+    annotations: { readOnlyHint: true, openWorldHint: false },
+  },
+  {
+    name: "browser_screenshot",
+    description:
+      "Take one screenshot (JPEG) of a browser's current tab, or of a given tab id from browser_list. Does not touch the agent-browser session.",
+    inputSchema: obj({ id: { type: "string" }, tab: { type: "string" } }, [
+      "id",
+    ]),
+    annotations: { readOnlyHint: true, openWorldHint: false },
+  },
+  {
+    name: "browser_launch",
+    description:
+      "Start a new agent-browser session. Returns the session name to pass to browser_cli. Headed windows follow the window size (no fixed viewport) unless a viewport is given.",
+    inputSchema: obj({
+      label: { type: "string", description: "short name, letters/digits/-" },
+      url: { type: "string" },
+      headed: { type: "boolean" },
+      viewport: {
+        type: "array",
+        items: { type: "integer" },
+        minItems: 2,
+        maxItems: 2,
+      },
+    }),
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: false,
+      openWorldHint: true,
+    },
+  },
+  {
+    name: "browser_cli",
+    description:
+      'Run any agent-browser command in a session, e.g. args ["snapshot","-i"], ["click","@e1"], ["fill","@e2","text"], ["get","url"]. Do not pass --session; it is added. For a running session its launch flags (--headed, --proxy, --user-agent) are re-added automatically, so the browser is not restarted. Blocked: close --all, install, upgrade, chat, dashboard, auth save --password.',
+    inputSchema: obj(
+      {
+        session: { type: "string" },
+        args: { type: "array", items: { type: "string" }, minItems: 1 },
+      },
+      ["session", "args"],
+    ),
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: false,
+      openWorldHint: true,
+    },
+  },
+  {
+    name: "browser_close",
+    description:
+      "Close one browser by id from browser_list. Closing a browser someone else started interrupts them; say so to the owner.",
+    inputSchema: obj({ id: { type: "string" } }, ["id"]),
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: true,
+      openWorldHint: false,
+    },
+  },
+];
+
+const SESSION = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/;
+const BLOCKED_FIRST = new Set([
+  "install",
+  "upgrade",
+  "chat",
+  "dashboard",
+  "session",
+]);
+
+/** 透传前的拦截：回拒绝理由，放行回 undefined */
+export function blocked(args: string[]): string | undefined {
+  const first = args[0] ?? "";
+  if (BLOCKED_FIRST.has(first)) return `"${first}" is not allowed here`;
+  if (args.some((a) => a === "--session" || a.startsWith("--session=")))
+    return "do not pass --session";
+  if (first === "close" && args.includes("--all"))
+    return "close --all is not allowed";
+  if (first === "auth" && args.includes("--password"))
+    return "saving passwords is not allowed";
+  return undefined;
+}
+
+export function rowText(r: BrowserRow): string {
+  const who =
+    r.origin.kind === "agent-browser"
+      ? `session ${r.origin.session}${r.origin.launchedBy ? ` (${r.origin.launchedBy})` : " (cli)"}`
+      : r.origin.kind === "capture"
+        ? `capture batch ${r.origin.batch}`
+        : "orphan (daemon gone)";
+  const lines = [
+    `- ${r.id}: ${who}, ${r.mode}, ${r.memoryMb} MB${r.pid ? `, pid ${r.pid}` : ""}`,
+  ];
+  if (r.proxy)
+    lines.push(
+      `  proxy ${r.proxy.upstream ?? r.proxy.server}${r.proxy.exitIp ? `, exit IP ${r.proxy.exitIp}` : ""}`,
+    );
+  if (r.capture)
+    lines.push(`  capture dir ${r.capture.dir} (${r.capture.bytes} bytes)`);
+  for (const t of r.tabs ?? [])
+    lines.push(
+      `  tab ${t.id}${t.active ? " (active)" : ""}: ${t.title} — ${t.url}`,
+    );
+  if (!r.debug) lines.push("  no debug port: tabs and screenshots unavailable");
+  return lines.join("\n");
+}
+
+type Content =
+  | { type: "text"; text: string }
+  | { type: "image"; data: string; mimeType: string };
+interface Result {
+  content: Content[];
+  isError?: boolean;
+}
+const text = (t: string, isError = false): Result => ({
+  content: [{ type: "text", text: t }],
+  ...(isError ? { isError } : {}),
+});
+const str = (v: unknown) => (typeof v === "string" ? v : undefined);
+
+export async function callTool(
+  hub: Hub,
+  name: string,
+  a: Record<string, unknown>,
+): Promise<Result> {
+  switch (name) {
+    case "browser_list": {
+      await hub.refreshWithTabs();
+      return text(
+        hub.rows.length
+          ? hub.rows.map(rowText).join("\n")
+          : "No agent-browser browsers are running.",
+      );
+    }
+    case "browser_screenshot": {
+      const id = str(a.id);
+      if (!id) return text("id is required", true);
+      if (!hub.find(id)) await hub.refresh();
+      const shot = await hub.shoot(id, str(a.tab));
+      return {
+        content: [
+          {
+            type: "image",
+            data: shot.jpeg.toString("base64"),
+            mimeType: "image/jpeg",
+          },
+        ],
+      };
+    }
+    case "browser_launch": {
+      const label =
+        (str(a.label) ?? "b").replace(/[^A-Za-z0-9-]/g, "").slice(0, 24) || "b";
+      const session = `dm-${label}-${randomBytes(2).toString("hex")}`;
+      const url = str(a.url) ?? "about:blank";
+      await cli([
+        "--session",
+        session,
+        ...(a.headed === true ? ["--headed"] : []),
+        "open",
+        url,
+      ]);
+      const vp = Array.isArray(a.viewport) ? a.viewport.map(Number) : undefined;
+      if (
+        vp &&
+        vp.length === 2 &&
+        vp.every((n) => Number.isInteger(n) && n > 0 && n < 10000)
+      )
+        await cli([
+          "--session",
+          session,
+          "set",
+          "viewport",
+          String(vp[0]),
+          String(vp[1]),
+        ]);
+      else if (a.headed === true)
+        await cli(["--session", session, "set", "viewport", "0", "0"]);
+      hub.markLaunched(session, "Deskmate");
+      await hub.refresh();
+      return text(
+        `Started session ${session}. Use browser_cli with session "${session}".`,
+      );
+    }
+    case "browser_cli": {
+      const session = str(a.session);
+      const args =
+        Array.isArray(a.args) && a.args.every((x) => typeof x === "string")
+          ? (a.args as string[])
+          : undefined;
+      if (!session || !SESSION.test(session) || !args?.length)
+        return text("session and args are required", true);
+      const why = blocked(args);
+      if (why) return text(why, true);
+      // 开着的会话：带上它起的时候的启动参数，免得 agent-browser 把它按默认参数重启（见 launchFlags）
+      if (!hub.find(session)) await hub.refresh();
+      const f = hub.find(session);
+      const out = await cli([
+        "--session",
+        session,
+        ...(f ? sessionArgs(f, args) : args),
+      ]);
+      const warn =
+        f && (await restarted(f))
+          ? "\n[warning] agent-browser restarted this browser; page state was lost."
+          : "";
+      return text((out.trim() || "ok") + warn);
+    }
+    case "browser_close": {
+      const id = str(a.id);
+      if (!id) return text("id is required", true);
+      await hub.refresh();
+      const f = hub.find(id);
+      if (!f) return text(`No browser ${id}`, true);
+      await closeBrowser(f);
+      await hub.refresh();
+      return text(`Closed ${id}.`);
+    }
+  }
+  return text(`Unknown tool ${name}`, true);
+}
+
+/** 一条 JSON-RPC 请求 → 回复；通知回 undefined */
+export async function handle(
+  hub: Hub,
+  msg: Record<string, unknown>,
+): Promise<Record<string, unknown> | undefined> {
+  const id = msg.id;
+  if (id === undefined || id === null) return undefined;
+  const reply = (result: unknown) => ({ jsonrpc: "2.0", id, result });
+  const params = (msg.params ?? {}) as Record<string, unknown>;
+  switch (msg.method) {
+    case "initialize":
+      return reply({
+        protocolVersion:
+          typeof params.protocolVersion === "string"
+            ? params.protocolVersion
+            : PROTOCOL,
+        capabilities: { tools: {} },
+        serverInfo: { name: "deskmate-browsers", version: "0.1.0" },
+      });
+    case "ping":
+      return reply({});
+    case "tools/list":
+      return reply({ tools: TOOLS });
+    case "tools/call": {
+      const name = str(params.name) ?? "";
+      const args = (params.arguments ?? {}) as Record<string, unknown>;
+      try {
+        return reply(
+          await callTool(
+            hub,
+            name,
+            typeof args === "object" && args ? args : {},
+          ),
+        );
+      } catch (err) {
+        return reply(
+          text(err instanceof Error ? err.message : String(err), true),
+        );
+      }
+    }
+  }
+  return {
+    jsonrpc: "2.0",
+    id,
+    error: { code: -32601, message: "method not found" },
+  };
+}

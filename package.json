@@ -1,0 +1,14 @@
+{
+  "name": "deskmate-plugin-browsers",
+  "version": "0.1.0",
+  "description": "Browsers plugin for Deskmate: see every agent-browser browser on this machine, screenshot, close; MCP tools for agents",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node --test \"src/**/*.test.ts\" \"ui/**/*.test.ts\""
+  }
+}
