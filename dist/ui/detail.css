@@ -1,0 +1,431 @@
+/* 详情卡片（截图卡、标签页、代理、抓包目录、折叠信息）、空态/断线态与对话框 */
+
+.card-box {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.card-title-row {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--foreground);
+  min-width: 0;
+}
+
+.card-head-meta {
+  font-size: 11.5px;
+  font-weight: 400;
+  color: var(--muted-foreground);
+  white-space: nowrap;
+}
+
+.card-head-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+/* ─── 截图卡（宽屏最高 240px，中窄屏最高 200px，按原比例缩不裁切） ─── */
+.shot-frame {
+  width: fit-content;
+  max-width: 100%;
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  border: 1px solid var(--border);
+  background: var(--surface-tool);
+}
+
+.shot-img {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 240px;
+  cursor: zoom-in;
+}
+
+.shot-fade {
+  animation: fade-in var(--dur-2) var(--ease-out-soft) backwards;
+}
+
+.shot-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 24px 16px;
+  border-radius: var(--radius-md);
+  border: 1px dashed var(--border-strong);
+  background: var(--surface-tool);
+  color: var(--muted-foreground);
+  text-align: center;
+}
+
+.shot-disabled-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-radius: var(--radius);
+  background: var(--surface-tool);
+  border: 1px solid var(--border);
+  color: var(--muted-foreground);
+  font-size: 12.5px;
+}
+
+/* ─── 提示条 ─── */
+.notice-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: var(--radius-md);
+  font-size: 12px;
+}
+.notice-warn {
+  background: var(--warn-soft);
+  color: var(--warn);
+  border: 1px solid var(--warn-border);
+}
+.notice-danger {
+  background: var(--destructive-soft);
+  color: var(--destructive);
+  border: 1px solid var(--destructive-border);
+}
+
+/* ─── 标签页（多标签时内部滚动，防止 34 个标签把代理/抓包挤出视野） ─── */
+.tab-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 360px;
+  overflow-y: auto;
+}
+
+.tab-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: var(--radius-md);
+  background: var(--surface-tool);
+  border: 1px solid var(--border);
+  min-width: 0;
+}
+
+.tab-info {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+}
+
+.tab-title {
+  font-size: 12.5px;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.tab-title-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.tab-url-btn {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  text-align: left;
+  font-size: 11.5px;
+  color: var(--muted-foreground);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.tab-url-btn:hover {
+  color: var(--primary-text);
+  text-decoration: underline;
+}
+.tab-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+.muted-note {
+  font-size: 12px;
+  color: var(--muted-foreground);
+  margin: 0;
+}
+
+/* ─── 代理大字出口 IP ─── */
+.proxy-ip-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding: 8px 10px;
+  border-radius: var(--radius-md);
+  background: var(--surface-tool);
+  border: 1px solid var(--border);
+}
+
+.proxy-ip-main {
+  min-width: 0;
+  flex: 1;
+}
+.proxy-ip-lbl {
+  font-size: 11px;
+  color: var(--muted-foreground);
+  margin-bottom: 2px;
+}
+.proxy-ip-big {
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--foreground);
+  word-break: break-all;
+}
+.proxy-ip-big.warn {
+  color: var(--warn);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.proxy-ip-big.muted {
+  color: var(--muted-foreground);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+/* ─── 抓包目录卡 ─── */
+.capture-dir-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: var(--radius-md);
+  background: var(--surface-tool);
+  border: 1px solid var(--border);
+}
+
+.capture-dir-path {
+  font-size: 12px;
+  color: var(--foreground);
+  word-break: break-all;
+  user-select: text;
+  min-width: 0;
+  flex: 1;
+}
+
+.capture-meta-strip {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+
+/* ─── 折叠信息卡 ─── */
+.info-details {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+.info-details summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--muted-foreground);
+  cursor: pointer;
+}
+.info-details summary::-webkit-details-marker {
+  display: none;
+}
+.info-details summary:hover {
+  color: var(--foreground);
+}
+.info-details-body {
+  padding: 10px 14px 12px;
+  border-top: 1px solid var(--border);
+}
+
+.kv-grid {
+  display: grid;
+  grid-template-columns: 104px minmax(0, 1fr);
+  gap: 7px 12px;
+  align-items: start;
+  font-size: 12px;
+}
+.kv-k {
+  color: var(--muted-foreground);
+  padding-top: 1px;
+}
+.kv-v {
+  color: var(--foreground);
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+  word-break: break-all;
+  user-select: text;
+}
+
+/* ─── 空状态 / 服务未连接 ─── */
+.state-stage {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+
+.state-card {
+  width: 100%;
+  max-width: 400px;
+  padding: 28px 24px;
+  border-radius: var(--radius);
+  background: var(--card);
+  border: 1px solid var(--border);
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.state-icon {
+  width: 46px;
+  height: 46px;
+  border-radius: var(--radius);
+  background: var(--secondary);
+  color: var(--primary-text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.state-icon.err {
+  background: var(--destructive-soft);
+  color: var(--destructive);
+}
+.state-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+.state-desc {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--muted-foreground);
+  line-height: 1.55;
+}
+
+/* ─── 对话框与截图大图查看器 ─── */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: var(--scrim);
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  animation: fade-in var(--dur-2) var(--ease-out-soft) backwards;
+}
+
+.modal {
+  width: min(420px, 100%);
+  max-height: calc(100vh - 32px);
+  background: var(--popover);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-dialog);
+  display: flex;
+  flex-direction: column;
+  animation: pop-in var(--dur-3) var(--ease-pop) backwards;
+}
+.modal.modal-lightbox {
+  width: min(960px, 94vw);
+}
+
+.modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--border);
+}
+
+.modal-body {
+  padding: 14px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.modal-foot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 12px 14px;
+  border-top: 1px solid var(--border);
+}
+.lightbox-img {
+  width: 100%;
+  height: auto;
+  border-radius: var(--radius-sm);
+  display: block;
+}
+
+@media (max-width: 1040px) {
+  .shot-img {
+    max-height: 200px;
+  }
+}
+
+@media (max-width: 720px) {
+  .kv-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 3px;
+  }
+  .capture-dir-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}

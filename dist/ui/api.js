@@ -1,4 +1,13 @@
-export const HUB = "http://127.0.0.1:47981";
+function hubBase() {
+    const loc = globalThis.location;
+    if (loc && loc.protocol !== "deskmate-plugin:") {
+        const q = new URLSearchParams(loc.search).get("hub");
+        if (q === "self") return loc.origin;
+        if (q && /^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(q)) return q;
+    }
+    return "http://127.0.0.1:47981";
+}
+export const HUB = hubBase();
 const isObj = (v)=>typeof v === "object" && v !== null && !Array.isArray(v);
 const str = (v)=>typeof v === "string" ? v : undefined;
 const num = (v)=>typeof v === "number" && Number.isFinite(v) ? v : undefined;
