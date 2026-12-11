@@ -4,7 +4,7 @@
 
 - **菜单页**：开着几个、谁起的、有头无头、在哪些页、走什么代理和出口 IP、抓包存在哪；点「截一张」看一帧；有头的能跟随窗口、提到前面；能手动关。
 - **组件**：开着几个、有头几个、抓包几个，有孤儿时标红；数字变了才更新。
-- **给 agent 的工具**（MCP）：`browser_list`、`browser_screenshot`、`browser_launch`、`browser_cli`（透传 agent-browser 全部命令）、`browser_close`。
+- **给 agent 的工具**（MCP）：`browser_list`、`browser_screenshot`、`browser_launch`、`browser_cli`（透传 agent-browser 全部命令）、`browser_close`、`capture_query`（查抓包内容，不打码）。
 - **不浪费性能**：不传画面、不记操作、不定时扫进程。会话目录有变化才扫一次；菜单页开着时才取标签页、量内存。
 
 需要 Deskmate 插件接口 1.12（`engines.deskmate: ^1.12`：清单里 `${plugin}` 和 `keepAlive`）。
@@ -43,6 +43,14 @@
 
 错误回 `{ error: "<英文码>" }`，`ui/api.ts` 转成中文。
 
+## 查抓包（`capture_query`）
+
+`batch` 给 `browser_list` 里抓包浏览器的 id（`cap:<批次名>`，正在录的），或批次目录路径（录完的）。hub 调 `capture.py` 读批次里的 `traffic.mitm`：`hosts` 各域名次数 · `api` 非静态请求按方法+地址归并 · `timeline` 逐条 · `show` 请求响应的头和体全文 · `grep` 在地址和体里搜 · `ws` WebSocket 消息。录制中的文件也能读，尾部不完整就读到哪算哪。
+
+不打码：用户 2026-12-11 定了「抓包的所有内容都可以给ai」（Deskmate product.md 第 133 条）。体默认截到 2 万字，整段回复截到 10 万字。
+
+读 `.mitm` 要 mitmproxy 的 Python 库，插件不带：默认 `uvx --from mitmproxy` 借一份（第一次要联网下载，之后走 uv 缓存）；设了 `BROWSERS_CAPTURE_PYTHON` 就直接用那个装好 mitmproxy 的 Python。
+
 ## 开发
 
 ```bash
@@ -54,4 +62,4 @@ npm run build          # 编进 dist/（产物提交进仓库）
 
 ## 还没做
 
-- 抓包：`capture_query`（查抓包内容）、起抓包浏览器、设置页的出口登记和保存期限（adr-029 §9 第 3 期）。
+- 抓包：起抓包浏览器（`browser_launch` 的 `capture`）、设置页的出口登记和保存期限（adr-029 §9 第 3 期）。`capture_query` 已做。

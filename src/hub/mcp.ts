@@ -5,6 +5,13 @@
  */
 import { randomBytes } from "node:crypto";
 import { cli, closeBrowser, restarted, sessionArgs } from "./actions.ts";
+import {
+  CAPTURE_CMDS,
+  type CaptureCmd,
+  captureArgv,
+  queryCapture,
+  trafficFile,
+} from "./capture.ts";
 import type { Hub } from "./hub.ts";
 import type { BrowserRow } from "./scan.ts";
 
@@ -89,6 +96,24 @@ export const TOOLS: Tool[] = [
       destructiveHint: true,
       openWorldHint: false,
     },
+  },
+  {
+    name: "capture_query",
+    description:
+      "Read what a capture browser recorded (mitmproxy traffic.mitm, readable while still recording). batch: a capture browser id from browser_list (cap:<name>) or a batch directory path. cmd: hosts = request count per host; api = non-static requests grouped by method+host+path with status codes; timeline = one line per request (time, method, url, status, bytes); show = full request/response headers and bodies for requests whose path matches `path`; grep = search urls and bodies for regex `grep`; ws = WebSocket connections and first n messages. Nothing is redacted. Narrow with host (regex), path (regex), n (rows), max (body chars).",
+    inputSchema: obj(
+      {
+        batch: { type: "string" },
+        cmd: { type: "string", enum: [...CAPTURE_CMDS] },
+        host: { type: "string" },
+        path: { type: "string" },
+        grep: { type: "string" },
+        n: { type: "integer", minimum: 1, maximum: 500 },
+        max: { type: "integer", minimum: 100, maximum: 200000 },
+      },
+      ["batch", "cmd"],
+    ),
+    annotations: { readOnlyHint: true, openWorldHint: false },
   },
 ];
 
@@ -247,6 +272,33 @@ export async function callTool(
       await closeBrowser(f);
       await hub.refresh();
       return text(`Closed ${id}.`);
+    }
+    case "capture_query": {
+      const batch = str(a.batch);
+      if (!batch) return text("batch is required", true);
+      let dir = batch;
+      if (!batch.includes("/")) {
+        await hub.refresh();
+        const row = hub.row(batch);
+        if (!row?.capture) return text(`No capture browser ${batch}; pass the batch directory instead`, true);
+        dir = row.capture.dir;
+      }
+      const file = trafficFile(dir);
+      if (!file) return text(`No traffic.mitm in ${dir}`, true);
+      const argv = captureArgv({
+        cmd: str(a.cmd) as CaptureCmd,
+        host: str(a.host),
+        path: str(a.path),
+        grep: str(a.grep),
+        n: typeof a.n === "number" ? a.n : undefined,
+        max: typeof a.max === "number" ? a.max : undefined,
+      });
+      if (typeof argv === "string") return text(argv, true);
+      try {
+        return text((await queryCapture(file, argv)).trimEnd() || "(empty)");
+      } catch (e) {
+        return text(e instanceof Error ? e.message : String(e), true);
+      }
     }
   }
   return text(`Unknown tool ${name}`, true);
