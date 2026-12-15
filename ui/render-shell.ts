@@ -46,7 +46,7 @@ export function renderTopbar(state: AppState): string {
   }
   const titleText = `浏览器 ${s.total} · 有头 ${s.headed} · 抓包 ${s.capture}${s.orphan > 0 ? ` · 孤儿 ${s.orphan}` : ""}`;
   const stats = state.loadedOnce
-    ? `<span class="topbar-stats mono" title="${esc(titleText)}">${parts.join("")}</span>`
+    ? `<span class="topbar-stats num" title="${esc(titleText)}">${parts.join("")}</span>`
     : `<span class="topbar-stats">${state.connected ? "读取中…" : "后台服务没连上"}</span>`;
   return (
     '<div class="topbar-left">' +
@@ -78,7 +78,7 @@ export function renderFilterBar(state: AppState): string {
       const act = state.filter === key ? " active" : "";
       return (
         `<button type="button" class="seg-btn${act}" data-filter="${key}">` +
-        `${label} <span class="mono" style="opacity:0.75">${cnt}</span>` +
+        `${label} <span class="num" style="opacity:0.75">${cnt}</span>` +
         "</button>"
       );
     })
@@ -150,14 +150,14 @@ export function renderBrowserList(state: AppState): string {
         '<div class="row-top">' +
         '<span class="row-name-wrap">' +
         `<span class="status-dot ${dotCls}"></span>` +
-        `<span class="row-name mono" title="${esc(row.label)}">${esc(row.label)}</span>` +
+        `<span class="row-name" title="${esc(row.label)}">${esc(row.label)}</span>` +
         "</span>" +
         `<span class="row-badges">${badges.join("")}</span>` +
         "</div>" +
         proxyLine +
         '<div class="row-sub">' +
         `<span class="row-origin" title="${esc(origLbl)}">${icon(originIcon(row.origin), 12)}<span>${esc(origLbl)}</span></span>` +
-        `<span class="row-meta mono">${esc(metaParts.join(" · "))}</span>` +
+        `<span class="row-meta num">${esc(metaParts.join(" · "))}</span>` +
         "</div>" +
         "</div>"
       );

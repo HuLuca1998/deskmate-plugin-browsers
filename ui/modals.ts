@@ -33,8 +33,8 @@ export function renderLightboxModal(
     '<div class="modal modal-lightbox">' +
     '<div class="modal-head">' +
     '<div style="display:flex;align-items:center;gap:8px;min-width:0">' +
-    `<strong class="mono" style="font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(row.label)}</strong>` +
-    `<span class="card-head-meta mono">${esc(caption)}</span>` +
+    `<strong style="font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(row.label)}</strong>` +
+    `<span class="card-head-meta num">${esc(caption)}</span>` +
     "</div>" +
     `<button type="button" class="btn btn-ghost btn-icon-xs touch-target" data-action="close-modal" title="关闭 (Esc)" aria-label="关闭">${icon("close", 15)}</button>` +
     "</div>" +

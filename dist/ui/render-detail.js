@@ -26,7 +26,7 @@ export function renderDetailHeader(row, state) {
     if (row.pid !== undefined) meta.push(`PID ${row.pid}`);
     const ago = formatAgo(row.startedAt);
     if (ago) meta.push(`起于 ${ago}`);
-    return '<div class="detail-head-row1">' + '<div class="detail-title-lead">' + `<button type="button" class="btn btn-ghost btn-icon-sm mobile-back touch-target" data-action="mobile-back" title="返回列表" aria-label="返回列表">${icon("back", 18)}</button>` + `<span class="status-dot ${isOrphan ? "orphan" : "active"}"></span>` + `<span class="detail-name mono" title="${esc(row.label)}">${esc(row.label)}</span>` + "</div>" + `<div class="detail-actions detail-actions-desktop">${actions.join("")}</div>` + `<button type="button" class="btn btn-ghost btn-icon-sm mobile-more-btn touch-target" id="mobile-more-trigger" data-action="toggle-mobile-more" title="更多操作" aria-label="更多操作">${icon("more", 18)}</button>` + "</div>" + '<div class="detail-head-row2">' + `<span class="pill ${isOrphan ? "pill-danger" : ""}">${icon(originIcon(row.origin), 12)}<span>${esc(origLbl)}</span></span>` + `<span class="mono">${esc(meta.join(" · "))}</span>` + "</div>";
+    return '<div class="detail-head-row1">' + '<div class="detail-title-lead">' + `<button type="button" class="btn btn-ghost btn-icon-sm mobile-back touch-target" data-action="mobile-back" title="返回列表" aria-label="返回列表">${icon("back", 18)}</button>` + `<span class="status-dot ${isOrphan ? "orphan" : "active"}"></span>` + `<span class="detail-name" title="${esc(row.label)}">${esc(row.label)}</span>` + "</div>" + `<div class="detail-actions detail-actions-desktop">${actions.join("")}</div>` + `<button type="button" class="btn btn-ghost btn-icon-sm mobile-more-btn touch-target" id="mobile-more-trigger" data-action="toggle-mobile-more" title="更多操作" aria-label="更多操作">${icon("more", 18)}</button>` + "</div>" + '<div class="detail-head-row2">' + `<span class="pill ${isOrphan ? "pill-danger" : ""}">${icon(originIcon(row.origin), 12)}<span>${esc(origLbl)}</span></span>` + `<span class="num">${esc(meta.join(" · "))}</span>` + "</div>";
 }
 function renderShotCard(row, state) {
     if (row.origin.kind === "orphan") return "";
@@ -42,7 +42,7 @@ function renderShotCard(row, state) {
     }
     const fade = state.justShotId === row.id ? " shot-fade" : "";
     const timeText = `${formatClock(shot.at)} 截的 · ${formatAgo(shot.at)}`;
-    return '<section class="card-box">' + '<div class="card-head">' + '<span class="card-title-row">' + `${icon("camera", 15)}<span>最近截图</span>` + `<span class="card-head-meta mono">${esc(timeText)}</span>` + "</span>" + '<span class="card-head-meta">点图放大</span>' + "</div>" + errBar + '<div class="shot-frame">' + `<img class="shot-img${fade}" src="${esc(shot.url)}" alt="浏览器截图（点击放大）" data-action="open-lightbox" title="点击放大查看原尺寸" />` + "</div>" + "</section>";
+    return '<section class="card-box">' + '<div class="card-head">' + '<span class="card-title-row">' + `${icon("camera", 15)}<span>最近截图</span>` + `<span class="card-head-meta num">${esc(timeText)}</span>` + "</span>" + '<span class="card-head-meta">点图放大</span>' + "</div>" + errBar + '<div class="shot-frame">' + `<img class="shot-img${fade}" src="${esc(shot.url)}" alt="浏览器截图（点击放大）" data-action="open-lightbox" title="点击放大查看原尺寸" />` + "</div>" + "</section>";
 }
 function renderTabsCard(row, state) {
     if (!row.debug && !row.tabsError && row.tabs === undefined) {
@@ -63,7 +63,7 @@ function renderTabsCard(row, state) {
         }).join("");
         body = `<div class="tab-list">${items}</div>`;
     }
-    const countMeta = row.tabs !== undefined ? `<span class="card-head-meta mono">${row.tabs.length} 页</span>` : "";
+    const countMeta = row.tabs !== undefined ? `<span class="card-head-meta num">${row.tabs.length} 页</span>` : "";
     return '<section class="card-box">' + `<div class="card-head"><span class="card-title-row">${icon("globe", 15)}<span>标签页</span>${countMeta}</span></div>` + errBar + body + "</section>";
 }
 function renderProxyCard(row, state) {
@@ -78,7 +78,7 @@ function renderProxyCard(row, state) {
     let ipBlock = "";
     if (p.exitIp) {
         const checked = p.checkedAt !== undefined ? `${formatAgo(p.checkedAt)}查的` : "";
-        ipBlock = '<div class="proxy-ip-row">' + '<div class="proxy-ip-main">' + '<div class="proxy-ip-lbl">出口 IP</div>' + `<div class="proxy-ip-big mono">${esc(p.exitIp)}</div>` + "</div>" + (checked ? `<span class="card-head-meta mono">${esc(checked)}</span>` : "") + "</div>";
+        ipBlock = '<div class="proxy-ip-row">' + '<div class="proxy-ip-main">' + '<div class="proxy-ip-lbl">出口 IP</div>' + `<div class="proxy-ip-big mono">${esc(p.exitIp)}</div>` + "</div>" + (checked ? `<span class="card-head-meta num">${esc(checked)}</span>` : "") + "</div>";
     } else if (err) {
         ipBlock = '<div class="notice-bar notice-warn">' + `<span>${esc(err.startsWith("出口 IP") ? err : `出口 IP 查不到：${err}`)}</span>` + `<button type="button" class="btn btn-secondary btn-xs" data-action="check-exit-ip" ${checking ? "disabled" : ""}>重查</button>` + "</div>";
     } else {
@@ -92,7 +92,7 @@ function renderCaptureCard(row) {
     const c = row.capture;
     const batch = row.origin.kind === "capture" ? row.origin.batch : "";
     const ago = formatAgo(row.startedAt);
-    return '<section class="card-box">' + '<div class="card-head">' + '<span class="card-title-row">' + `${icon("radar", 15)}<span>抓包</span>` + `<span class="pill ${c.growing ? "pill-ok" : "pill-warn"}">${c.growing ? "● 正在录" : "流量停了"}</span>` + "</span>" + `<span class="card-head-meta mono">${esc(formatBytes(c.bytes))}</span>` + "</div>" + '<div class="capture-dir-row">' + `<span class="capture-dir-path mono">${esc(c.dir)}</span>` + '<div class="card-head-actions">' + `<button type="button" class="btn btn-secondary btn-icon-sm touch-target" data-copy="${esc(c.dir)}" title="复制保存目录" aria-label="复制保存目录">${icon("copy", 14)}</button>` + `<button type="button" class="btn btn-secondary btn-icon-sm touch-target" data-action="reveal-capture" title="在访达里打开" aria-label="在访达里打开">${icon("folder", 14)}</button>` + "</div>" + "</div>" + '<div class="capture-meta-strip mono">' + (batch ? `<span>批次：${esc(batch)}</span>` : "") + `<span>已录 ${esc(formatBytes(c.bytes))}</span>` + (ago ? `<span>起于 ${esc(ago)}</span>` : "") + "</div>" + '<p class="muted-note">要看抓到了什么，让 AI 用 <span class="mono">capture_query</span> 查。</p>' + "</section>";
+    return '<section class="card-box">' + '<div class="card-head">' + '<span class="card-title-row">' + `${icon("radar", 15)}<span>抓包</span>` + `<span class="pill ${c.growing ? "pill-ok" : "pill-warn"}">${c.growing ? "● 正在录" : "流量停了"}</span>` + "</span>" + `<span class="card-head-meta num">${esc(formatBytes(c.bytes))}</span>` + "</div>" + '<div class="capture-dir-row">' + `<span class="capture-dir-path mono">${esc(c.dir)}</span>` + '<div class="card-head-actions">' + `<button type="button" class="btn btn-secondary btn-icon-sm touch-target" data-copy="${esc(c.dir)}" title="复制保存目录" aria-label="复制保存目录">${icon("copy", 14)}</button>` + `<button type="button" class="btn btn-secondary btn-icon-sm touch-target" data-action="reveal-capture" title="在访达里打开" aria-label="在访达里打开">${icon("folder", 14)}</button>` + "</div>" + "</div>" + '<div class="capture-meta-strip mono">' + (batch ? `<span>批次：${esc(batch)}</span>` : "") + `<span>已录 ${esc(formatBytes(c.bytes))}</span>` + (ago ? `<span>起于 ${esc(ago)}</span>` : "") + "</div>" + '<p class="muted-note">要看抓到了什么，让 AI 用 <span class="mono">capture_query</span> 查。</p>' + "</section>";
 }
 function renderInfoCard(row) {
     const isOrphan = row.origin.kind === "orphan";
@@ -103,7 +103,7 @@ function renderInfoCard(row) {
         kv.push(`<div class="kv-k">进程 PID</div><div class="kv-v mono">${row.pid}</div>`);
     }
     kv.push(`<div class="kv-k">来源</div><div class="kv-v">${esc(originLabel(row.origin))}</div>`);
-    kv.push(`<div class="kv-k">内存占用</div><div class="kv-v mono">${esc(formatMemory(row.memoryMb))}</div>`);
+    kv.push(`<div class="kv-k">内存占用</div><div class="kv-v num">${esc(formatMemory(row.memoryMb))}</div>`);
     if (row.args) {
         kv.push(`<div class="kv-k">启动参数</div><div class="kv-v mono">${esc(row.args)}</div>`);
     }

@@ -1,6 +1,6 @@
 {
   "name": "deskmate-plugin-browsers",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Browsers plugin for Deskmate: see every agent-browser browser on this machine, screenshot, close; MCP tools for agents",
   "type": "module",
   "license": "MIT",

@@ -2,7 +2,7 @@
   "id": "browsers",
   "name": "浏览器管家",
   "description": "看本机所有用 agent-browser 起的浏览器：开着几个、谁起的、在哪些页、走什么代理和出口 IP、抓包存在哪；无头的点一下截一张图看，不用的手动关掉。给 agent 一组工具：列浏览器、截图、起浏览器、透传 agent-browser 全部命令（自动带上原启动参数，不会把浏览器无意重启）、关浏览器。",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "engines": {
     "deskmate": "^2.0"
   },

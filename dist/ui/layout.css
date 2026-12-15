@@ -15,7 +15,7 @@
   align-items: center;
   min-height: 42px;
   padding: 6px 14px;
-  border-bottom: 1px solid var(--border-strong);
+  border-bottom: 1px solid var(--group-ring, var(--border));
   background: var(--background);
   flex-shrink: 0;
 }
@@ -92,7 +92,7 @@
   flex-direction: column;
   min-height: 0;
   background: var(--surface-tool);
-  border-right: 1px solid var(--border-strong);
+  border-right: 1px solid var(--group-ring, var(--border));
 }
 
 .list-filter-bar {

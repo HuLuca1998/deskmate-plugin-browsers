@@ -14,7 +14,7 @@ export function renderTopbar(state) {
         parts.push(`<span class="stat-sep">·</span><span class="stat-danger">孤儿 ${s.orphan}</span>`);
     }
     const titleText = `浏览器 ${s.total} · 有头 ${s.headed} · 抓包 ${s.capture}${s.orphan > 0 ? ` · 孤儿 ${s.orphan}` : ""}`;
-    const stats = state.loadedOnce ? `<span class="topbar-stats mono" title="${esc(titleText)}">${parts.join("")}</span>` : `<span class="topbar-stats">${state.connected ? "读取中…" : "后台服务没连上"}</span>`;
+    const stats = state.loadedOnce ? `<span class="topbar-stats num" title="${esc(titleText)}">${parts.join("")}</span>` : `<span class="topbar-stats">${state.connected ? "读取中…" : "后台服务没连上"}</span>`;
     return '<div class="topbar-left">' + `<span class="topbar-title">${icon("globe", 16)}<span>浏览器</span></span>` + stats + "</div>";
 }
 export function renderOfflineBanner(state) {
@@ -42,7 +42,7 @@ export function renderFilterBar(state) {
     const btns = filters.map(([key, label])=>{
         const cnt = state.rows.filter((r)=>filterMatches(r, key)).length;
         const act = state.filter === key ? " active" : "";
-        return `<button type="button" class="seg-btn${act}" data-filter="${key}">` + `${label} <span class="mono" style="opacity:0.75">${cnt}</span>` + "</button>";
+        return `<button type="button" class="seg-btn${act}" data-filter="${key}">` + `${label} <span class="num" style="opacity:0.75">${cnt}</span>` + "</button>";
     }).join("");
     return `<div class="segmented" role="tablist" aria-label="按来源筛选">${btns}</div>`;
 }
@@ -81,7 +81,7 @@ export function renderBrowserList(state) {
         const ago = formatAgo(row.startedAt, now);
         if (ago) metaParts.push(ago);
         const sel = row.id === state.selectedId;
-        return `<div class="list-row${sel ? " selected" : ""}" role="option" tabindex="0" aria-selected="${sel}" data-select-browser="${esc(row.id)}">` + '<div class="row-top">' + '<span class="row-name-wrap">' + `<span class="status-dot ${dotCls}"></span>` + `<span class="row-name mono" title="${esc(row.label)}">${esc(row.label)}</span>` + "</span>" + `<span class="row-badges">${badges.join("")}</span>` + "</div>" + proxyLine + '<div class="row-sub">' + `<span class="row-origin" title="${esc(origLbl)}">${icon(originIcon(row.origin), 12)}<span>${esc(origLbl)}</span></span>` + `<span class="row-meta mono">${esc(metaParts.join(" · "))}</span>` + "</div>" + "</div>";
+        return `<div class="list-row${sel ? " selected" : ""}" role="option" tabindex="0" aria-selected="${sel}" data-select-browser="${esc(row.id)}">` + '<div class="row-top">' + '<span class="row-name-wrap">' + `<span class="status-dot ${dotCls}"></span>` + `<span class="row-name" title="${esc(row.label)}">${esc(row.label)}</span>` + "</span>" + `<span class="row-badges">${badges.join("")}</span>` + "</div>" + proxyLine + '<div class="row-sub">' + `<span class="row-origin" title="${esc(origLbl)}">${icon(originIcon(row.origin), 12)}<span>${esc(origLbl)}</span></span>` + `<span class="row-meta num">${esc(metaParts.join(" · "))}</span>` + "</div>" + "</div>";
     }).join("");
 }
 export function renderMobileMenu(row) {

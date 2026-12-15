@@ -1,10 +1,12 @@
 /* 详情卡片（截图卡、标签页、代理、抓包目录、折叠信息）、空态/断线态与对话框 */
 
+/* 和 Deskmate 首页格子同一套质感：宿主给的 --tile-surface 底、--shadow-tile 发丝边；单独打开时退回细边 */
 .card-box {
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 12px 14px;
+  background: var(--tile-surface, var(--card));
+  border: 0;
+  border-radius: calc(var(--radius) + 2px);
+  box-shadow: var(--shadow-tile, inset 0 0 0 1px var(--border));
+  padding: 14px 16px;
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -73,8 +75,7 @@
   gap: 8px;
   padding: 24px 16px;
   border-radius: var(--radius-md);
-  border: 1px dashed var(--border-strong);
-  background: var(--surface-tool);
+  background: var(--secondary);
   color: var(--muted-foreground);
   text-align: center;
 }
@@ -113,10 +114,12 @@
 }
 
 /* ─── 标签页（多标签时内部滚动，防止 34 个标签把代理/抓包挤出视野） ─── */
+/* 一行一页，行与行之间一根发丝线，不再一页一个框 */
 .tab-list {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 0;
+  margin: 0 -6px;
   max-height: 360px;
   overflow-y: auto;
 }
@@ -126,11 +129,13 @@
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 8px 10px;
+  padding: 8px 6px;
   border-radius: var(--radius-md);
-  background: var(--surface-tool);
-  border: 1px solid var(--border);
   min-width: 0;
+}
+
+.tab-item + .tab-item {
+  box-shadow: inset 0 1px 0 var(--group-ring, var(--border));
 }
 
 .tab-info {

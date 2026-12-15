@@ -1,39 +1,35 @@
 /**
- * 浏览器管家基础样式与 Deskmate 默认主题兜底变量（graphite 深浅两套）。
+ * 浏览器管家基础样式与 Deskmate 默认主题兜底变量（shadcn Neutral 深浅两套，只在单独打开时用）。
  * 运行时由宿主经 ctx.theme() / ctx.onTheme() 把当前主题的全部 CSS 变量写到 :root 上。
  */
 
 :root,
 :root[data-scheme="dark"] {
   color-scheme: dark;
-  --window: #0b0c10;
-  --surface-tool: #111318;
-  --background: #181a21;
-  --card: #21242e;
-  --popover: #2b2e38;
-  --foreground: #f1f2f5;
-  --card-foreground: #f1f2f5;
-  --popover-foreground: #f1f2f5;
-  --muted-foreground: #a0a4b2;
+  --window: #010101;
+  --surface-tool: #0a0a0a;
+  --background: #0a0a0a;
+  --card: #171717;
+  --popover: #171717;
+  --foreground: #fafafa;
+  --card-foreground: #fafafa;
+  --popover-foreground: #fafafa;
+  --muted-foreground: #a1a1a1;
   --text-placeholder: #777a83;
   --text-disabled: #62656c;
   --secondary: rgb(255 255 255 / 0.08);
   --accent: rgb(255 255 255 / 0.13);
-  --border: #36383f;
-  --border-strong: #42454d;
-  --input: #3f414a;
-  --primary: #8f97ff;
-  --primary-foreground: #05060a;
-  --primary-text: #8f97ff;
-  --primary-soft: rgb(143 151 255 / 0.15);
-  --primary-hover: rgb(143 151 255 / 0.23);
-  --primary-border: rgb(143 151 255 / 0.44);
-  --ring: #8f97ff;
-  --panel-glow: radial-gradient(
-    760px 380px at 50% -18%,
-    rgb(143 151 255 / 0.065),
-    transparent 64%
-  );
+  --border: #262626;
+  --border-strong: #404040;
+  --input: #404040;
+  --primary: #e5e5e5;
+  --primary-foreground: #171717;
+  --primary-text: #e5e5e5;
+  --primary-soft: rgb(229 229 229 / 0.12);
+  --primary-hover: rgb(229 229 229 / 0.18);
+  --primary-border: rgb(229 229 229 / 0.36);
+  --ring: #737373;
+  --panel-glow: none;
   --ok: #4fd08b;
   --ok-soft: rgb(79 208 139 / 0.14);
   --ok-border: rgb(79 208 139 / 0.34);
@@ -53,34 +49,30 @@
 
 :root[data-scheme="light"] {
   color-scheme: light;
-  --window: #dfddd6;
-  --surface-tool: #eae8e2;
-  --background: #f5f4ef;
+  --window: #dfdfdf;
+  --surface-tool: #f4f4f4;
+  --background: #f4f4f4;
   --card: #ffffff;
   --popover: #ffffff;
-  --foreground: #1a1a1c;
-  --card-foreground: #1a1a1c;
-  --popover-foreground: #1a1a1c;
-  --muted-foreground: #58575c;
+  --foreground: #0a0a0a;
+  --card-foreground: #0a0a0a;
+  --popover-foreground: #0a0a0a;
+  --muted-foreground: #525252;
   --text-placeholder: #7a797f;
   --text-disabled: #929196;
   --secondary: rgb(0 0 0 / 0.055);
   --accent: rgb(0 0 0 / 0.095);
-  --border: #d7d6d2;
-  --border-strong: #aba9a3;
-  --input: #c9c8c4;
-  --primary: #3d5afe;
-  --primary-foreground: #ffffff;
-  --primary-text: #3954f8;
-  --primary-soft: rgb(61 90 254 / 0.11);
-  --primary-hover: rgb(61 90 254 / 0.18);
-  --primary-border: rgb(61 90 254 / 0.38);
-  --ring: #3d5afe;
-  --panel-glow: radial-gradient(
-    760px 380px at 50% -18%,
-    rgb(61 90 254 / 0.045),
-    transparent 64%
-  );
+  --border: #e5e5e5;
+  --border-strong: #d4d4d4;
+  --input: #d4d4d4;
+  --primary: #171717;
+  --primary-foreground: #fafafa;
+  --primary-text: #171717;
+  --primary-soft: rgb(23 23 23 / 0.07);
+  --primary-hover: rgb(23 23 23 / 0.12);
+  --primary-border: rgb(23 23 23 / 0.3);
+  --ring: #a3a3a3;
+  --panel-glow: none;
   --ok: #0f713f;
   --ok-soft: rgb(15 113 63 / 0.11);
   --ok-border: rgb(15 113 63 / 0.3);
@@ -145,8 +137,13 @@ button {
   touch-action: manipulation;
 }
 
+/* 等宽只给机器读的东西：网址、IP、路径、ID、PID、启动参数；名字、计数、时间、大小用正文字体，数字等宽对齐 */
 .mono {
   font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.num {
   font-variant-numeric: tabular-nums;
 }
 

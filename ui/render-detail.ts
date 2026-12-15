@@ -65,14 +65,14 @@ export function renderDetailHeader(row: BrowserRow, state: AppState): string {
     '<div class="detail-title-lead">' +
     `<button type="button" class="btn btn-ghost btn-icon-sm mobile-back touch-target" data-action="mobile-back" title="返回列表" aria-label="返回列表">${icon("back", 18)}</button>` +
     `<span class="status-dot ${isOrphan ? "orphan" : "active"}"></span>` +
-    `<span class="detail-name mono" title="${esc(row.label)}">${esc(row.label)}</span>` +
+    `<span class="detail-name" title="${esc(row.label)}">${esc(row.label)}</span>` +
     "</div>" +
     `<div class="detail-actions detail-actions-desktop">${actions.join("")}</div>` +
     `<button type="button" class="btn btn-ghost btn-icon-sm mobile-more-btn touch-target" id="mobile-more-trigger" data-action="toggle-mobile-more" title="更多操作" aria-label="更多操作">${icon("more", 18)}</button>` +
     "</div>" +
     '<div class="detail-head-row2">' +
     `<span class="pill ${isOrphan ? "pill-danger" : ""}">${icon(originIcon(row.origin), 12)}<span>${esc(origLbl)}</span></span>` +
-    `<span class="mono">${esc(meta.join(" · "))}</span>` +
+    `<span class="num">${esc(meta.join(" · "))}</span>` +
     "</div>"
   );
 }
@@ -122,7 +122,7 @@ function renderShotCard(row: BrowserRow, state: AppState): string {
     '<div class="card-head">' +
     '<span class="card-title-row">' +
     `${icon("camera", 15)}<span>最近截图</span>` +
-    `<span class="card-head-meta mono">${esc(timeText)}</span>` +
+    `<span class="card-head-meta num">${esc(timeText)}</span>` +
     "</span>" +
     '<span class="card-head-meta">点图放大</span>' +
     "</div>" +
@@ -186,7 +186,7 @@ function renderTabsCard(row: BrowserRow, state: AppState): string {
 
   const countMeta =
     row.tabs !== undefined
-      ? `<span class="card-head-meta mono">${row.tabs.length} 页</span>`
+      ? `<span class="card-head-meta num">${row.tabs.length} 页</span>`
       : "";
   return (
     '<section class="card-box">' +
@@ -226,7 +226,7 @@ function renderProxyCard(row: BrowserRow, state: AppState): string {
       `<div class="proxy-ip-big mono">${esc(p.exitIp)}</div>` +
       "</div>" +
       (checked
-        ? `<span class="card-head-meta mono">${esc(checked)}</span>`
+        ? `<span class="card-head-meta num">${esc(checked)}</span>`
         : "") +
       "</div>";
   } else if (err) {
@@ -287,7 +287,7 @@ function renderCaptureCard(row: BrowserRow): string {
     `${icon("radar", 15)}<span>抓包</span>` +
     `<span class="pill ${c.growing ? "pill-ok" : "pill-warn"}">${c.growing ? "● 正在录" : "流量停了"}</span>` +
     "</span>" +
-    `<span class="card-head-meta mono">${esc(formatBytes(c.bytes))}</span>` +
+    `<span class="card-head-meta num">${esc(formatBytes(c.bytes))}</span>` +
     "</div>" +
     '<div class="capture-dir-row">' +
     `<span class="capture-dir-path mono">${esc(c.dir)}</span>` +
@@ -320,7 +320,7 @@ function renderInfoCard(row: BrowserRow): string {
     `<div class="kv-k">来源</div><div class="kv-v">${esc(originLabel(row.origin))}</div>`,
   );
   kv.push(
-    `<div class="kv-k">内存占用</div><div class="kv-v mono">${esc(formatMemory(row.memoryMb))}</div>`,
+    `<div class="kv-k">内存占用</div><div class="kv-v num">${esc(formatMemory(row.memoryMb))}</div>`,
   );
   if (row.args) {
     kv.push(
