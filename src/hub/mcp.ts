@@ -321,7 +321,7 @@ export async function handle(
             ? params.protocolVersion
             : PROTOCOL,
         capabilities: { tools: {} },
-        serverInfo: { name: "deskmate-browsers", version: "0.3.0" },
+        serverInfo: { name: "deskmate-browsers", version: "0.3.1" },
       });
     case "ping":
       return reply({});
