@@ -38,7 +38,7 @@ export async function listTabs(port, timeoutMs = 2000) {
     });
     return readTabs(await res.json());
 }
-export function callPage(ws, method, params = {}, timeoutMs = 5000) {
+function callPage(ws, method, params = {}, timeoutMs = 5000) {
     return new Promise((resolve, reject)=>{
         const sock = new WebSocket(ws);
         const timer = setTimeout(()=>{

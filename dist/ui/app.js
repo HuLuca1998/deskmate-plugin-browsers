@@ -3,10 +3,9 @@ import { createActions, errMsg } from "./actions.js";
 import { listBrowsers, setHubAccess, subscribe } from "./api.js";
 import { renderCloseModal, renderLightboxModal } from "./modals.js";
 import { renderDetailBody, renderDetailHeader } from "./render-detail.js";
-import { renderBrowserList, renderEmptyOrDown, renderFilterBar, renderMobileMenu, renderOfflineBanner, renderShellMarkup, renderTopbar } from "./render-shell.js";
+import { renderBrowserList, renderEmptyOrDown, renderFilterBar, renderOfflineBanner, renderShellMarkup, renderTopbar } from "./render-shell.js";
 import { createState, pruneRemovedBrowsers, revokeAllShots } from "./state.js";
 const appEl = document.getElementById("app");
-const mobileMenuEl = document.getElementById("mobile-menu");
 const modalRootEl = document.getElementById("modal-root");
 const toastRootEl = document.getElementById("toast-root");
 const state = createState();
@@ -40,34 +39,19 @@ function toast(msg, level = "info") {
 function getSelected() {
     return state.rows.find((r)=>r.id === state.selectedId) ?? state.rows[0];
 }
-function renderMobileMenuBox() {
-    const row = getSelected();
-    if (!state.mobileMenuOpen || !row) {
-        mobileMenuEl.hidden = true;
-        mobileMenuEl.innerHTML = "";
-        return;
-    }
-    const trigger = el("mobile-more-trigger");
-    if (trigger) {
-        const r = trigger.getBoundingClientRect();
-        mobileMenuEl.style.top = `${Math.round(r.bottom + 6)}px`;
-        mobileMenuEl.style.right = "10px";
-        mobileMenuEl.style.left = "auto";
-    }
-    mobileMenuEl.hidden = false;
-    mobileMenuEl.innerHTML = renderMobileMenu(row);
+function clearModal() {
+    state.modal = null;
+    modalRootEl.hidden = true;
+    modalRootEl.innerHTML = "";
 }
 function renderModalBox() {
     if (!state.modal) {
-        modalRootEl.hidden = true;
-        modalRootEl.innerHTML = "";
+        clearModal();
         return;
     }
     const row = state.rows.find((r)=>r.id === state.modal?.id);
     if (!row) {
-        state.modal = null;
-        modalRootEl.hidden = true;
-        modalRootEl.innerHTML = "";
+        clearModal();
         return;
     }
     if (state.modal.kind === "close") {
@@ -77,13 +61,21 @@ function renderModalBox() {
     }
     const shot = state.shots.get(row.id);
     if (!shot) {
-        state.modal = null;
-        modalRootEl.hidden = true;
-        modalRootEl.innerHTML = "";
+        clearModal();
         return;
     }
     modalRootEl.hidden = false;
     modalRootEl.innerHTML = renderLightboxModal(row, shot);
+}
+function renderListPane() {
+    const filterBar = el("list-filter-bar");
+    const listBox = el("browser-list");
+    if (filterBar) filterBar.innerHTML = renderFilterBar(state);
+    if (listBox) {
+        const prevTop = listBox.scrollTop;
+        listBox.innerHTML = renderBrowserList(state);
+        listBox.scrollTop = prevTop;
+    }
 }
 function renderDetailOnly() {
     const row = getSelected();
@@ -102,7 +94,6 @@ function renderDetailOnly() {
         });
     }
     body.scrollTop = prevScroll;
-    renderMobileMenuBox();
 }
 function renderAll() {
     const topbar = el("topbar");
@@ -117,21 +108,12 @@ function renderAll() {
     if (state.rows.length > 0) {
         ws.hidden = false;
         stage.hidden = true;
-        ws.classList.toggle("mobile-detail", state.mobileDetail);
-        const filterBar = el("list-filter-bar");
-        const listBox = el("browser-list");
-        if (filterBar) filterBar.innerHTML = renderFilterBar(state);
-        if (listBox) {
-            const prevTop = listBox.scrollTop;
-            listBox.innerHTML = renderBrowserList(state);
-            listBox.scrollTop = prevTop;
-        }
+        renderListPane();
         renderDetailOnly();
     } else {
         ws.hidden = true;
         stage.hidden = false;
         stage.innerHTML = renderEmptyOrDown(state);
-        mobileMenuEl.hidden = true;
     }
     renderModalBox();
 }
@@ -151,7 +133,6 @@ async function fetchList() {
         pruneRemovedBrowsers(state, res.rows);
         if (!res.rows.some((r)=>r.id === state.selectedId)) {
             state.selectedId = res.rows[0]?.id ?? "";
-            if (!state.selectedId) state.mobileDetail = false;
         }
     } catch (e) {
         state.connected = false;
@@ -218,17 +199,12 @@ function selectBrowser(id) {
     if (!id) return;
     state.selectedId = id;
     state.justShotId = null;
-    state.mobileDetail = true;
     renderAll();
 }
 function bindEvents() {
     document.addEventListener("click", (e)=>{
         const target = e.target;
         if (!target) return;
-        if (state.mobileMenuOpen && !target.closest("#mobile-menu") && !target.closest("#mobile-more-trigger")) {
-            state.mobileMenuOpen = false;
-            renderMobileMenuBox();
-        }
         const rowEl = target.closest("[data-select-browser]");
         if (rowEl) {
             selectBrowser(rowEl.dataset.selectBrowser ?? "");
@@ -239,10 +215,7 @@ function bindEvents() {
             const next = filterEl.dataset.filter;
             if (next) {
                 state.filter = next;
-                const bar = el("list-filter-bar");
-                const list = el("browser-list");
-                if (bar) bar.innerHTML = renderFilterBar(state);
-                if (list) list.innerHTML = renderBrowserList(state);
+                renderListPane();
             }
             return;
         }
@@ -263,60 +236,63 @@ function bindEvents() {
         if (actEl) {
             const act = actEl.dataset.action;
             const row = getSelected();
-            if (act !== "toggle-mobile-more" && state.mobileMenuOpen) {
-                state.mobileMenuOpen = false;
-                renderMobileMenuBox();
-            }
-            if (act === "take-shot" && row) void actions.handleShoot(row);
-            else if (act === "follow-window" && row) void actions.handleFollowWindow(row);
-            else if (act === "bring-front" && row) void actions.handleBringToFront(row);
-            else if (act === "check-exit-ip" && row) void actions.handleCheckExitIp(row);
-            else if (act === "reveal-capture" && row) void actions.handleRevealCapture(row);
-            else if (act === "open-lightbox" && row && state.shots.has(row.id)) {
-                state.modal = {
-                    kind: "lightbox",
-                    id: row.id
-                };
-                renderModalBox();
-            } else if (act === "close-current" && row) {
-                state.modal = {
-                    kind: "close",
-                    id: row.id
-                };
-                renderModalBox();
-            } else if (act === "confirm-close" && state.modal?.kind === "close") {
-                const closeId = state.modal.id;
-                const targetRow = state.rows.find((r)=>r.id === closeId);
-                if (targetRow) void actions.handleConfirmClose(targetRow);
-            } else if (act === "close-modal" && !state.closingId) {
-                state.modal = null;
-                renderModalBox();
-            } else if (act === "mobile-back") {
-                state.mobileDetail = false;
-                renderAll();
-            } else if (act === "toggle-mobile-more") {
-                state.mobileMenuOpen = !state.mobileMenuOpen;
-                renderMobileMenuBox();
-            } else if (act === "retry-connect") {
-                stopSubscription();
-                startSubscription();
+            switch(act){
+                case "take-shot":
+                    if (row) void actions.handleShoot(row);
+                    break;
+                case "follow-window":
+                    if (row) void actions.handleFollowWindow(row);
+                    break;
+                case "bring-front":
+                    if (row) void actions.handleBringToFront(row);
+                    break;
+                case "check-exit-ip":
+                    if (row) void actions.handleCheckExitIp(row);
+                    break;
+                case "reveal-capture":
+                    if (row) void actions.handleRevealCapture(row);
+                    break;
+                case "open-lightbox":
+                    if (row && state.shots.has(row.id)) {
+                        state.modal = {
+                            kind: "lightbox",
+                            id: row.id
+                        };
+                        renderModalBox();
+                    }
+                    break;
+                case "close-current":
+                    if (row) {
+                        state.modal = {
+                            kind: "close",
+                            id: row.id
+                        };
+                        renderModalBox();
+                    }
+                    break;
+                case "confirm-close":
+                    if (state.modal?.kind === "close") {
+                        const targetRow = state.rows.find((r)=>r.id === state.modal?.id);
+                        if (targetRow) void actions.handleConfirmClose(targetRow);
+                    }
+                    break;
+                case "close-modal":
+                    if (!state.closingId) clearModal();
+                    break;
+                case "retry-connect":
+                    stopSubscription();
+                    startSubscription();
+                    break;
             }
             return;
         }
         if (target === modalRootEl && !state.closingId) {
-            state.modal = null;
-            renderModalBox();
+            clearModal();
         }
     });
     document.addEventListener("keydown", (e)=>{
         if (e.key === "Escape") {
-            if (state.modal && !state.closingId) {
-                state.modal = null;
-                renderModalBox();
-            } else if (state.mobileMenuOpen) {
-                state.mobileMenuOpen = false;
-                renderMobileMenuBox();
-            }
+            if (state.modal && !state.closingId) clearModal();
         } else if ((e.key === "Enter" || e.key === " ") && document.activeElement instanceof HTMLElement) {
             const rowEl = document.activeElement.closest("[data-select-browser]");
             if (rowEl) {

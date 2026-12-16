@@ -44,7 +44,7 @@
   flex-shrink: 0;
 }
 
-/* ─── 截图卡（宽屏最高 240px，中窄屏最高 200px，按原比例缩不裁切） ─── */
+/* ─── 截图卡（宽屏最高 240px，紧凑窗口最高 200px，按原比例缩不裁切） ─── */
 .shot-frame {
   width: fit-content;
   max-width: 100%;
@@ -218,11 +218,6 @@
   letter-spacing: -0.02em;
   color: var(--foreground);
   word-break: break-all;
-}
-.proxy-ip-big.warn {
-  color: var(--warn);
-  font-size: 13.5px;
-  font-weight: 600;
 }
 .proxy-ip-big.muted {
   color: var(--muted-foreground);
@@ -421,16 +416,5 @@
 @media (max-width: 1040px) {
   .shot-img {
     max-height: 200px;
-  }
-}
-
-@media (max-width: 720px) {
-  .kv-grid {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 3px;
-  }
-  .capture-dir-row {
-    flex-direction: column;
-    align-items: stretch;
   }
 }

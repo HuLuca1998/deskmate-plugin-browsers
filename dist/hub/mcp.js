@@ -8,7 +8,7 @@ const obj = (props, required = [])=>({
         required,
         additionalProperties: false
     });
-export const TOOLS = [
+const TOOLS = [
     {
         name: "browser_list",
         description: "List every browser started with agent-browser on this machine (any agent, any terminal), plus capture-script browsers and orphans: id, session, headed/headless, proxy and exit IP, capture dir, open tabs.",
@@ -163,7 +163,7 @@ export function blocked(args) {
     if (first === "auth" && args.includes("--password")) return "saving passwords is not allowed";
     return undefined;
 }
-export function rowText(r) {
+function rowText(r) {
     const who = r.origin.kind === "agent-browser" ? `session ${r.origin.session}${r.origin.launchedBy ? ` (${r.origin.launchedBy})` : " (cli)"}` : r.origin.kind === "capture" ? `capture batch ${r.origin.batch}` : "orphan (daemon gone)";
     const lines = [
         `- ${r.id}: ${who}, ${r.mode}, ${r.memoryMb} MB${r.pid ? `, pid ${r.pid}` : ""}`
@@ -321,7 +321,7 @@ export async function handle(hub, msg) {
                 },
                 serverInfo: {
                     name: "deskmate-browsers",
-                    version: "0.2.0"
+                    version: "0.3.0"
                 }
             });
         case "ping":

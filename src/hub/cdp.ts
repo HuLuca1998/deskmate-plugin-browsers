@@ -67,7 +67,7 @@ export async function listTabs(port: number, timeoutMs = 2000): Promise<Tab[]> {
 }
 
 /** 连一下页面的调试地址，发一条命令拿结果就断 */
-export function callPage(
+function callPage(
   ws: string,
   method: string,
   params: Record<string, unknown> = {},

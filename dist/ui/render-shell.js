@@ -1,4 +1,4 @@
-import { canBringToFront, canFollowWindow, esc, filterMatches, formatAgo, originIcon, originLabel } from "./format.js";
+import { esc, filterMatches, formatAgo, originIcon, originLabel } from "./format.js";
 import { icon } from "./icons.js";
 export function renderShellMarkup() {
     return '<header class="topbar" id="topbar"></header>' + '<div class="offline-banner" id="offline-banner" hidden></div>' + '<section class="workspace" id="workspace">' + '<aside class="list-pane" id="list-pane" aria-label="浏览器列表">' + '<div class="list-filter-bar" id="list-filter-bar"></div>' + '<div class="list-scroll" id="browser-list" role="listbox" aria-label="运行中的浏览器"></div>' + "</aside>" + '<section class="detail-pane" id="detail-pane" aria-label="浏览器详情">' + '<div class="detail-head" id="detail-head"></div>' + '<div class="detail-scroll" id="detail-body"></div>' + "</section>" + "</section>" + '<section class="state-stage" id="state-stage" hidden></section>';
@@ -18,7 +18,7 @@ export function renderTopbar(state) {
     return '<div class="topbar-left">' + `<span class="topbar-title">${icon("globe", 16)}<span>浏览器</span></span>` + stats + "</div>";
 }
 export function renderOfflineBanner(state) {
-    return `<span class="offline-banner-text">${icon("alert", 14)}` + `<span>后台服务没连上${state.connectError ? `：${esc(state.connectError)}` : ""}（已保留上次列表，正在自动重连）</span>` + "</span>" + `<button type="button" class="btn btn-secondary btn-icon-xs touch-target" data-action="retry-connect" title="立即重试连接" aria-label="立即重试连接">${icon("refresh", 13)}</button>`;
+    return `<span class="offline-banner-text">${icon("alert", 14)}` + `<span>后台服务没连上${state.connectError ? `：${esc(state.connectError)}` : ""}（已保留上次列表，正在自动重连）</span>` + "</span>" + `<button type="button" class="btn btn-secondary btn-icon-xs" data-action="retry-connect" title="立即重试连接" aria-label="立即重试连接">${icon("refresh", 13)}</button>`;
 }
 export function renderFilterBar(state) {
     const filters = [
@@ -83,22 +83,6 @@ export function renderBrowserList(state) {
         const sel = row.id === state.selectedId;
         return `<div class="list-row${sel ? " selected" : ""}" role="option" tabindex="0" aria-selected="${sel}" data-select-browser="${esc(row.id)}">` + '<div class="row-top">' + '<span class="row-name-wrap">' + `<span class="status-dot ${dotCls}"></span>` + `<span class="row-name" title="${esc(row.label)}">${esc(row.label)}</span>` + "</span>" + `<span class="row-badges">${badges.join("")}</span>` + "</div>" + proxyLine + '<div class="row-sub">' + `<span class="row-origin" title="${esc(origLbl)}">${icon(originIcon(row.origin), 12)}<span>${esc(origLbl)}</span></span>` + `<span class="row-meta num">${esc(metaParts.join(" · "))}</span>` + "</div>" + "</div>";
     }).join("");
-}
-export function renderMobileMenu(row) {
-    const isOrphan = row.origin.kind === "orphan";
-    const items = [];
-    if (!isOrphan) {
-        items.push(`<button type="button" class="pop-menu-item" data-action="take-shot" ${row.debug ? "" : 'disabled title="这个浏览器没开调试口"'}>` + `${icon("camera", 15)}<span>${row.debug ? "截一张当前页" : "截一张（没开调试口）"}</span></button>`);
-        if (canFollowWindow(row)) {
-            items.push(`<button type="button" class="pop-menu-item" data-action="follow-window">${icon("maximize", 15)}<span>跟随窗口</span></button>`);
-        }
-        if (canBringToFront(row)) {
-            items.push(`<button type="button" class="pop-menu-item" data-action="bring-front">${icon("front", 15)}<span>把窗口置前</span></button>`);
-        }
-        items.push('<div class="pop-sep"></div>');
-    }
-    items.push(`<button type="button" class="pop-menu-item danger" data-action="close-current">${icon("power", 15)}<span>关闭这个浏览器</span></button>`);
-    return items.join("");
 }
 export function renderEmptyOrDown(state) {
     if (!state.connected) {

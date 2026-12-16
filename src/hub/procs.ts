@@ -116,7 +116,6 @@ export interface Found {
   userDataDir?: string;
   /** 调试端口：0 是随机挑的，要读 DevToolsActivePort */
   debugPort?: number;
-  windowSize?: string;
   /** Chrome 进程树的 RSS 合计（KB）：含共享内存，偏大，只在量不到 footprint 时用 */
   rssKb: number;
   /** Chrome 进程树的全部进程号，量真实内存用 */
@@ -190,8 +189,6 @@ export function findBrowsers(
       c.includes("remote-debugging-port")
     )
       found.debugPort = port;
-    const size = flag(c, "window-size");
-    if (size) found.windowSize = size;
     return found;
   };
 

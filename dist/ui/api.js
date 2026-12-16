@@ -64,21 +64,29 @@ export function readRow(v) {
     if (pid !== undefined) row.pid = pid;
     const startedAt = num(v.startedAt);
     if (startedAt !== undefined) row.startedAt = startedAt;
-    if (isObj(v.proxy) && str(v.proxy.server)) {
-        const p = v.proxy;
-        row.proxy = {
-            server: str(p.server)
-        };
-        if (str(p.upstream)) row.proxy.upstream = str(p.upstream);
-        if (str(p.exitIp)) row.proxy.exitIp = str(p.exitIp);
-        if (num(p.checkedAt) !== undefined) row.proxy.checkedAt = num(p.checkedAt);
+    if (isObj(v.proxy)) {
+        const server = str(v.proxy.server);
+        if (server) {
+            const upstream = str(v.proxy.upstream);
+            const exitIp = str(v.proxy.exitIp);
+            const checkedAt = num(v.proxy.checkedAt);
+            row.proxy = {
+                server
+            };
+            if (upstream) row.proxy.upstream = upstream;
+            if (exitIp) row.proxy.exitIp = exitIp;
+            if (checkedAt !== undefined) row.proxy.checkedAt = checkedAt;
+        }
     }
-    if (isObj(v.capture) && str(v.capture.dir)) {
-        row.capture = {
-            dir: str(v.capture.dir),
-            bytes: num(v.capture.bytes) ?? 0,
-            growing: v.capture.growing === true
-        };
+    if (isObj(v.capture)) {
+        const dir = str(v.capture.dir);
+        if (dir) {
+            row.capture = {
+                dir,
+                bytes: num(v.capture.bytes) ?? 0,
+                growing: v.capture.growing === true
+            };
+        }
     }
     if (Array.isArray(v.tabs)) row.tabs = v.tabs.map(readTab).filter((t)=>t !== undefined);
     const tabsError = str(v.tabsError);
@@ -159,7 +167,8 @@ async function call(path, init) {
     let raw = `HTTP ${res.status}`;
     try {
         const body = await res.json();
-        if (isObj(body) && str(body.error)) raw = str(body.error);
+        const err = isObj(body) ? str(body.error) : undefined;
+        if (err) raw = err;
     } catch  {}
     throw new HubError(errorText(raw));
 }

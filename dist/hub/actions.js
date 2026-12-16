@@ -4,7 +4,7 @@ import { bringToFront, debugPortOf, listTabs } from "./cdp.js";
 import { flag, hasFlag, isChromeMain, looksAgentBrowser, parsePs } from "./procs.js";
 import { psSnapshot } from "./scan.js";
 const run = promisify(execFile);
-export const AGENT_BROWSER = process.env.AGENT_BROWSER_BIN ?? "agent-browser";
+const AGENT_BROWSER = process.env.AGENT_BROWSER_BIN ?? "agent-browser";
 export async function cli(args, timeoutMs = 60_000) {
     try {
         const { stdout } = await run(AGENT_BROWSER, args, {

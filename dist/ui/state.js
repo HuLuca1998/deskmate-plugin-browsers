@@ -12,8 +12,6 @@ export function createState() {
         connectError: "",
         filter: "all",
         selectedId: "",
-        mobileDetail: false,
-        mobileMenuOpen: false,
         modal: null,
         closingId: null,
         capturingId: null,

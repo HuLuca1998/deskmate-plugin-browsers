@@ -27,20 +27,20 @@ export function renderDetailHeader(row: BrowserRow, state: AppState): string {
   if (!isOrphan) {
     const shotTitle = row.debug ? "截一张当前页" : "这个浏览器没开调试口";
     actions.push(
-      `<button type="button" class="btn btn-ghost btn-icon-sm touch-target" data-action="take-shot" ` +
+      `<button type="button" class="btn btn-ghost btn-icon-sm" data-action="take-shot" ` +
         `${!row.debug || shotBusy ? "disabled " : ""}${shotBusy ? 'aria-busy="true" ' : ""}` +
         `title="${shotTitle}" aria-label="${shotTitle}">${icon(shotBusy ? "refresh" : "camera", 15, shotBusy ? "spin" : "")}</button>`,
     );
     if (canFollowWindow(row)) {
       actions.push(
-        `<button type="button" class="btn btn-ghost btn-icon-sm touch-target" data-action="follow-window" ` +
+        `<button type="button" class="btn btn-ghost btn-icon-sm" data-action="follow-window" ` +
           `${followBusy ? 'disabled aria-busy="true" ' : ""}` +
           `title="跟随窗口（清掉固定视口，让页面随窗口缩放）" aria-label="跟随窗口">${icon(followBusy ? "refresh" : "maximize", 15, followBusy ? "spin" : "")}</button>`,
       );
     }
     if (canBringToFront(row)) {
       actions.push(
-        `<button type="button" class="btn btn-ghost btn-icon-sm touch-target" data-action="bring-front" ` +
+        `<button type="button" class="btn btn-ghost btn-icon-sm" data-action="bring-front" ` +
           `${frontBusy ? 'disabled aria-busy="true" ' : ""}` +
           `title="把浏览器窗口提到前面" aria-label="置前">${icon(frontBusy ? "refresh" : "front", 15, frontBusy ? "spin" : "")}</button>`,
       );
@@ -48,7 +48,7 @@ export function renderDetailHeader(row: BrowserRow, state: AppState): string {
     actions.push('<span class="v-sep"></span>');
   }
   actions.push(
-    `<button type="button" class="btn btn-destructive btn-icon-sm touch-target" data-action="close-current" ` +
+    `<button type="button" class="btn btn-destructive btn-icon-sm" data-action="close-current" ` +
       `title="${isOrphan ? "按进程号关闭" : "关闭这个浏览器"}" aria-label="关闭">${icon("power", 15)}</button>`,
   );
 
@@ -63,12 +63,10 @@ export function renderDetailHeader(row: BrowserRow, state: AppState): string {
   return (
     '<div class="detail-head-row1">' +
     '<div class="detail-title-lead">' +
-    `<button type="button" class="btn btn-ghost btn-icon-sm mobile-back touch-target" data-action="mobile-back" title="返回列表" aria-label="返回列表">${icon("back", 18)}</button>` +
     `<span class="status-dot ${isOrphan ? "orphan" : "active"}"></span>` +
     `<span class="detail-name" title="${esc(row.label)}">${esc(row.label)}</span>` +
     "</div>" +
-    `<div class="detail-actions detail-actions-desktop">${actions.join("")}</div>` +
-    `<button type="button" class="btn btn-ghost btn-icon-sm mobile-more-btn touch-target" id="mobile-more-trigger" data-action="toggle-mobile-more" title="更多操作" aria-label="更多操作">${icon("more", 18)}</button>` +
+    `<div class="detail-actions">${actions.join("")}</div>` +
     "</div>" +
     '<div class="detail-head-row2">' +
     `<span class="pill ${isOrphan ? "pill-danger" : ""}">${icon(originIcon(row.origin), 12)}<span>${esc(origLbl)}</span></span>` +
@@ -172,9 +170,9 @@ function renderTabsCard(row: BrowserRow, state: AppState): string {
           `<button type="button" class="tab-url-btn mono" data-copy="${esc(t.url)}" title="${esc(t.url)}">${esc(t.url)}</button>` +
           "</div>" +
           '<div class="tab-actions">' +
-          `<button type="button" class="btn btn-ghost btn-icon-xs touch-target" data-copy="${esc(t.url)}" title="复制网址" aria-label="复制网址">${icon("copy", 14)}</button>` +
+          `<button type="button" class="btn btn-ghost btn-icon-xs" data-copy="${esc(t.url)}" title="复制网址" aria-label="复制网址">${icon("copy", 14)}</button>` +
           (row.debug
-            ? `<button type="button" class="btn btn-ghost btn-icon-xs touch-target" data-shot-tab="${esc(t.id)}" ${tabBusy ? 'disabled aria-busy="true" ' : ""}title="截这一页" aria-label="截这一页">${icon(tabBusy ? "refresh" : "camera", 14, tabBusy ? "spin" : "")}</button>`
+            ? `<button type="button" class="btn btn-ghost btn-icon-xs" data-shot-tab="${esc(t.id)}" ${tabBusy ? 'disabled aria-busy="true" ' : ""}title="截这一页" aria-label="截这一页">${icon(tabBusy ? "refresh" : "camera", 14, tabBusy ? "spin" : "")}</button>`
             : "") +
           "</div>" +
           "</div>"
@@ -262,7 +260,7 @@ function renderProxyCard(row: BrowserRow, state: AppState): string {
     (err ? '<span class="pill pill-warn">出口 IP 查不到</span>' : "") +
     "</span>" +
     (p.exitIp || err
-      ? `<button type="button" class="btn btn-secondary btn-icon-sm touch-target" data-action="check-exit-ip" ${checking ? 'disabled aria-busy="true" ' : ""}title="重查出口 IP" aria-label="重查出口 IP">${icon("refresh", 14, checking ? "spin" : "")}</button>`
+      ? `<button type="button" class="btn btn-secondary btn-icon-sm" data-action="check-exit-ip" ${checking ? 'disabled aria-busy="true" ' : ""}title="重查出口 IP" aria-label="重查出口 IP">${icon("refresh", 14, checking ? "spin" : "")}</button>`
       : "") +
     "</div>" +
     recheckErrBar +
@@ -292,8 +290,8 @@ function renderCaptureCard(row: BrowserRow): string {
     '<div class="capture-dir-row">' +
     `<span class="capture-dir-path mono">${esc(c.dir)}</span>` +
     '<div class="card-head-actions">' +
-    `<button type="button" class="btn btn-secondary btn-icon-sm touch-target" data-copy="${esc(c.dir)}" title="复制保存目录" aria-label="复制保存目录">${icon("copy", 14)}</button>` +
-    `<button type="button" class="btn btn-secondary btn-icon-sm touch-target" data-action="reveal-capture" title="在访达里打开" aria-label="在访达里打开">${icon("folder", 14)}</button>` +
+    `<button type="button" class="btn btn-secondary btn-icon-sm" data-copy="${esc(c.dir)}" title="复制保存目录" aria-label="复制保存目录">${icon("copy", 14)}</button>` +
+    `<button type="button" class="btn btn-secondary btn-icon-sm" data-action="reveal-capture" title="在访达里打开" aria-label="在访达里打开">${icon("folder", 14)}</button>` +
     "</div>" +
     "</div>" +
     '<div class="capture-meta-strip mono">' +
@@ -331,7 +329,7 @@ function renderInfoCard(row: BrowserRow): string {
     kv.push(
       '<div class="kv-k">用户数据目录</div>' +
         `<div class="kv-v mono"><span>${esc(row.userDataDir)}</span>` +
-        `<button type="button" class="btn btn-ghost btn-icon-xs touch-target" data-copy="${esc(row.userDataDir)}" title="复制路径" aria-label="复制路径">${icon("copy", 13)}</button>` +
+        `<button type="button" class="btn btn-ghost btn-icon-xs" data-copy="${esc(row.userDataDir)}" title="复制路径" aria-label="复制路径">${icon("copy", 13)}</button>` +
         "</div>",
     );
   }

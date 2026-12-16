@@ -7,7 +7,7 @@ import { debugPortOf, listTabs } from "./cdp.js";
 import { findBrowsers, parsePs, readCap } from "./procs.js";
 const run = promisify(execFile);
 export const SESSIONS_DIR = process.env.AGENT_BROWSER_HOME ?? path.join(os.homedir(), ".agent-browser");
-export function readSessions(dir = SESSIONS_DIR) {
+function readSessions(dir = SESSIONS_DIR) {
     let names;
     try {
         names = fs.readdirSync(dir);
@@ -41,7 +41,7 @@ export function maskProxy(s) {
     return `${m[1]}${user}:••••••@${m[3]}${m[4]}`;
 }
 function shownArgs(command) {
-    return maskProxy(command).replace(/(--proxy-server=)(\S+)/, (_, a, b)=>a + maskProxy(b)).slice(0, 4000);
+    return command.replace(/(--proxy-server=)(\S+)/, (_, a, b)=>a + maskProxy(b)).slice(0, 4000);
 }
 export async function psSnapshot() {
     const { stdout } = await run("ps", [

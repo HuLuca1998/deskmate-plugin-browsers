@@ -50,7 +50,7 @@ export interface BrowserRow {
 }
 
 /** 列会话：<名>.pid 里是守护进程号 */
-export function readSessions(dir = SESSIONS_DIR): Session[] {
+function readSessions(dir = SESSIONS_DIR): Session[] {
   let names: string[];
   try {
     names = fs.readdirSync(dir);
@@ -91,7 +91,7 @@ export function maskProxy(s: string): string {
 
 /** 命令行给人看：代理地址打码，太长截断 */
 function shownArgs(command: string): string {
-  return maskProxy(command)
+  return command
     .replace(/(--proxy-server=)(\S+)/, (_, a, b) => a + maskProxy(b))
     .slice(0, 4000);
 }

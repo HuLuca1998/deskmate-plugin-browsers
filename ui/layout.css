@@ -1,4 +1,4 @@
-/* 菜单页主体布局：顶栏、断线提示条、左右两栏/窄屏单栏、防挤压列表行与详情头 */
+/* 菜单页主体布局：顶栏、断线提示条、左右两栏、防挤压列表行与详情头 */
 
 .app-shell {
   width: 100%;
@@ -141,10 +141,8 @@
   background: var(--card);
   border-color: var(--border-strong);
 }
-@media (hover: hover) and (pointer: fine) {
-  .list-row:hover:not(.selected) {
-    background: var(--secondary);
-  }
+.list-row:hover:not(.selected) {
+  background: var(--secondary);
 }
 
 .row-top {
@@ -261,11 +259,6 @@
   flex: 1;
 }
 
-.mobile-back,
-.mobile-more-btn {
-  display: none;
-}
-
 .detail-name {
   font-size: 15px;
   font-weight: 600;
@@ -306,51 +299,6 @@
   gap: 12px;
 }
 
-/* 窄屏「⋯」动作菜单 */
-.popover-menu {
-  position: fixed;
-  z-index: 70;
-  min-width: 210px;
-  max-width: calc(100vw - 20px);
-  padding: 6px;
-  border-radius: var(--radius);
-  background: var(--popover);
-  color: var(--popover-foreground);
-  border: 1px solid var(--border-strong);
-  box-shadow: var(--shadow-dialog);
-  animation: pop-in var(--dur-2) var(--ease-out-soft) backwards;
-}
-
-.pop-menu-item {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 9px 10px;
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--foreground);
-  font-size: 13px;
-  text-align: left;
-  cursor: pointer;
-}
-.pop-menu-item:hover {
-  background: var(--secondary);
-}
-.pop-menu-item.danger {
-  color: var(--destructive);
-}
-.pop-menu-item:disabled {
-  opacity: 0.45;
-  pointer-events: none;
-}
-.pop-sep {
-  height: 1px;
-  background: var(--border);
-  margin: 4px 0;
-}
-
 /* 中宽 820×600：列表窄于 280px，徽标换到第二行保证名字完整 */
 @media (max-width: 1040px) {
   .workspace {
@@ -365,59 +313,5 @@
   }
   .row-badges {
     padding-left: 15px;
-  }
-}
-
-/* 窄屏 390×844：一栏进详情，顶栏单行省略，详情头双行 + 「⋯」 */
-@media (max-width: 720px) {
-  .workspace {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .list-pane {
-    border-right: 0;
-  }
-  .detail-pane {
-    display: none;
-  }
-  .workspace.mobile-detail .list-pane {
-    display: none;
-  }
-  .workspace.mobile-detail .detail-pane {
-    display: flex;
-  }
-  .row-name-wrap {
-    flex: 1;
-  }
-  .row-badges {
-    padding-left: 0;
-  }
-  .topbar {
-    padding: 6px 10px;
-  }
-  .offline-banner {
-    padding: 6px 10px;
-  }
-  .mobile-back,
-  .mobile-more-btn {
-    display: inline-flex;
-    width: 38px;
-    height: 38px;
-    flex-shrink: 0;
-  }
-  .detail-actions-desktop {
-    display: none;
-  }
-  .detail-head {
-    padding: 8px 10px;
-  }
-  .detail-head-row2 {
-    padding-left: 44px;
-  }
-  .detail-scroll {
-    padding: 10px 10px 24px;
-  }
-  .list-row {
-    padding: 11px 10px;
-    min-height: 58px;
   }
 }

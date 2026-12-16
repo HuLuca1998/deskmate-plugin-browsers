@@ -11,7 +11,7 @@ export function renderCloseModal(row: BrowserRow, closing: boolean): string {
     '<div class="modal">' +
     '<div class="modal-head">' +
     `<strong style="font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">关掉「${esc(row.label)}」？</strong>` +
-    `<button type="button" class="btn btn-ghost btn-icon-xs touch-target" data-action="close-modal" ${closing ? "disabled " : ""}title="取消 (Esc)" aria-label="取消">${icon("close", 15)}</button>` +
+    `<button type="button" class="btn btn-ghost btn-icon-xs" data-action="close-modal" ${closing ? "disabled " : ""}title="取消 (Esc)" aria-label="取消">${icon("close", 15)}</button>` +
     "</div>" +
     `<div class="modal-body"><p style="margin:0;color:var(--muted-foreground);line-height:1.6">${esc(closeConfirmCopy(row))}</p></div>` +
     '<div class="modal-foot">' +
@@ -36,7 +36,7 @@ export function renderLightboxModal(
     `<strong style="font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(row.label)}</strong>` +
     `<span class="card-head-meta num">${esc(caption)}</span>` +
     "</div>" +
-    `<button type="button" class="btn btn-ghost btn-icon-xs touch-target" data-action="close-modal" title="关闭 (Esc)" aria-label="关闭">${icon("close", 15)}</button>` +
+    `<button type="button" class="btn btn-ghost btn-icon-xs" data-action="close-modal" title="关闭 (Esc)" aria-label="关闭">${icon("close", 15)}</button>` +
     "</div>" +
     '<div class="modal-body">' +
     `<img class="lightbox-img" src="${esc(shot.url)}" alt="原尺寸截图预览" />` +

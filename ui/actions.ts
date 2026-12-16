@@ -159,7 +159,6 @@ export function createActions(deps: ActionDeps) {
       pruneRemovedBrowsers(state, state.rows);
       if (state.selectedId === row.id) {
         state.selectedId = state.rows[0]?.id ?? "";
-        state.mobileDetail = false;
       }
       renderAll();
       toast(`已关掉「${row.label}」`, "ok");

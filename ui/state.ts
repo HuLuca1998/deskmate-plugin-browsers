@@ -40,8 +40,6 @@ export interface AppState {
   connectError: string;
   filter: FilterKind;
   selectedId: string;
-  mobileDetail: boolean;
-  mobileMenuOpen: boolean;
   modal: ModalState | null;
   closingId: string | null;
   capturingId: string | null;
@@ -64,8 +62,6 @@ export function createState(): AppState {
     connectError: "",
     filter: "all",
     selectedId: "",
-    mobileDetail: false,
-    mobileMenuOpen: false,
     modal: null,
     closingId: null,
     capturingId: null,

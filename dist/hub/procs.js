@@ -107,8 +107,6 @@ export function findBrowsers(procs, sessions, caps) {
         const udd = flag(c, "user-data-dir");
         if (udd) found.userDataDir = udd;
         if (Number.isInteger(port) && port >= 0 && c.includes("remote-debugging-port")) found.debugPort = port;
-        const size = flag(c, "window-size");
-        if (size) found.windowSize = size;
         return found;
     };
     const out = [];

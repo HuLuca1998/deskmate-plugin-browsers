@@ -31,7 +31,7 @@ const obj = (props: Record<string, unknown>, required: string[] = []) => ({
   additionalProperties: false,
 });
 
-export const TOOLS: Tool[] = [
+const TOOLS: Tool[] = [
   {
     name: "browser_list",
     description:
@@ -139,7 +139,7 @@ export function blocked(args: string[]): string | undefined {
   return undefined;
 }
 
-export function rowText(r: BrowserRow): string {
+function rowText(r: BrowserRow): string {
   const who =
     r.origin.kind === "agent-browser"
       ? `session ${r.origin.session}${r.origin.launchedBy ? ` (${r.origin.launchedBy})` : " (cli)"}`
@@ -321,7 +321,7 @@ export async function handle(
             ? params.protocolVersion
             : PROTOCOL,
         capabilities: { tools: {} },
-        serverInfo: { name: "deskmate-browsers", version: "0.2.0" },
+        serverInfo: { name: "deskmate-browsers", version: "0.3.0" },
       });
     case "ping":
       return reply({});

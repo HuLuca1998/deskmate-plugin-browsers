@@ -17,7 +17,7 @@ import {
 import { psSnapshot } from "./scan.ts";
 
 const run = promisify(execFile);
-export const AGENT_BROWSER = process.env.AGENT_BROWSER_BIN ?? "agent-browser";
+const AGENT_BROWSER = process.env.AGENT_BROWSER_BIN ?? "agent-browser";
 
 /** 调 agent-browser CLI；回 stdout，失败抛错带 stderr 最后几行 */
 export async function cli(args: string[], timeoutMs = 60_000): Promise<string> {

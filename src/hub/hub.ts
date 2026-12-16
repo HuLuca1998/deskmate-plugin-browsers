@@ -134,8 +134,9 @@ export class Hub {
     this.rows = rows;
     this.found = found;
     const live = new Set(rows.map((r) => r.id));
-    for (const id of this.shots.keys())
-      if (!live.has(id)) this.shots.delete(id);
+    for (const map of [this.shots, this.exitIps, this.lastBytes])
+      for (const id of map.keys())
+        if (!live.has(id)) map.delete(id);
     this.memory.forget(live);
     this.pruneLaunched(rows);
     if (JSON.stringify(rows) !== before) for (const fn of this.listeners) fn();

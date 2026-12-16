@@ -1,10 +1,7 @@
 /**
- * 壳层、顶栏汇总、断线提示条、浏览器列表、空态/断线态与窄屏动作菜单渲染。
+ * 壳层、顶栏汇总、断线提示条、浏览器列表与空态/断线态渲染。
  */
-import type { BrowserRow } from "./api.ts";
 import {
-  canBringToFront,
-  canFollowWindow,
   esc,
   filterMatches,
   formatAgo,
@@ -61,7 +58,7 @@ export function renderOfflineBanner(state: AppState): string {
     `<span class="offline-banner-text">${icon("alert", 14)}` +
     `<span>后台服务没连上${state.connectError ? `：${esc(state.connectError)}` : ""}（已保留上次列表，正在自动重连）</span>` +
     "</span>" +
-    `<button type="button" class="btn btn-secondary btn-icon-xs touch-target" data-action="retry-connect" title="立即重试连接" aria-label="立即重试连接">${icon("refresh", 13)}</button>`
+    `<button type="button" class="btn btn-secondary btn-icon-xs" data-action="retry-connect" title="立即重试连接" aria-label="立即重试连接">${icon("refresh", 13)}</button>`
   );
 }
 
@@ -163,32 +160,6 @@ export function renderBrowserList(state: AppState): string {
       );
     })
     .join("");
-}
-
-export function renderMobileMenu(row: BrowserRow): string {
-  const isOrphan = row.origin.kind === "orphan";
-  const items: string[] = [];
-  if (!isOrphan) {
-    items.push(
-      `<button type="button" class="pop-menu-item" data-action="take-shot" ${row.debug ? "" : 'disabled title="这个浏览器没开调试口"'}>` +
-        `${icon("camera", 15)}<span>${row.debug ? "截一张当前页" : "截一张（没开调试口）"}</span></button>`,
-    );
-    if (canFollowWindow(row)) {
-      items.push(
-        `<button type="button" class="pop-menu-item" data-action="follow-window">${icon("maximize", 15)}<span>跟随窗口</span></button>`,
-      );
-    }
-    if (canBringToFront(row)) {
-      items.push(
-        `<button type="button" class="pop-menu-item" data-action="bring-front">${icon("front", 15)}<span>把窗口置前</span></button>`,
-      );
-    }
-    items.push('<div class="pop-sep"></div>');
-  }
-  items.push(
-    `<button type="button" class="pop-menu-item danger" data-action="close-current">${icon("power", 15)}<span>关闭这个浏览器</span></button>`,
-  );
-  return items.join("");
 }
 
 export function renderEmptyOrDown(state: AppState): string {
