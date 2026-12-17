@@ -14,11 +14,11 @@ export function renderTopbar(state) {
         parts.push(`<span class="stat-sep">·</span><span class="stat-danger">孤儿 ${s.orphan}</span>`);
     }
     const titleText = `浏览器 ${s.total} · 有头 ${s.headed} · 抓包 ${s.capture}${s.orphan > 0 ? ` · 孤儿 ${s.orphan}` : ""}`;
-    const stats = state.loadedOnce ? `<span class="topbar-stats num" title="${esc(titleText)}">${parts.join("")}</span>` : `<span class="topbar-stats">${state.connected ? "读取中…" : "后台服务没连上"}</span>`;
+    const stats = state.loadedOnce ? `<span class="topbar-stats num" title="${esc(titleText)}">${parts.join("")}</span>` : `<span class="topbar-stats">${state.connected ? "读取中…" : "读不到浏览器列表"}</span>`;
     return '<div class="topbar-left">' + `<span class="topbar-title">${icon("globe", 16)}<span>浏览器</span></span>` + stats + "</div>";
 }
 export function renderOfflineBanner(state) {
-    return `<span class="offline-banner-text">${icon("alert", 14)}` + `<span>后台服务没连上${state.connectError ? `：${esc(state.connectError)}` : ""}（已保留上次列表，正在自动重连）</span>` + "</span>" + `<button type="button" class="btn btn-secondary btn-icon-xs" data-action="retry-connect" title="立即重试连接" aria-label="立即重试连接">${icon("refresh", 13)}</button>`;
+    return `<span class="offline-banner-text">${icon("alert", 14)}` + `<span>读不到浏览器列表${state.connectError ? `：${esc(state.connectError)}` : ""}（已保留上次列表，每 4 秒自动重试）</span>` + "</span>" + `<button type="button" class="btn btn-secondary btn-icon-xs" data-action="retry-connect" title="立即重试" aria-label="立即重试">${icon("refresh", 13)}</button>`;
 }
 export function renderFilterBar(state) {
     const filters = [
@@ -86,7 +86,7 @@ export function renderBrowserList(state) {
 }
 export function renderEmptyOrDown(state) {
     if (!state.connected) {
-        return '<div class="state-card" role="alert">' + `<div class="state-icon err">${icon("alert", 24)}</div>` + '<h2 class="state-title">后台服务没连上</h2>' + `<p class="state-desc">${esc(state.connectError || "插件刚装好或刚重启时等几秒，页面会自动重连。")}</p>` + '<div style="margin-top:4px">' + `<button type="button" class="btn btn-secondary btn-sm" data-action="retry-connect">${icon("refresh", 14)}<span>重试连接</span></button>` + "</div>" + "</div>";
+        return '<div class="state-card" role="alert">' + `<div class="state-icon err">${icon("alert", 24)}</div>` + '<h2 class="state-title">读不到浏览器列表</h2>' + `<p class="state-desc">${esc(state.connectError || "每 4 秒自动重试一次。")}</p>` + '<div style="margin-top:4px">' + `<button type="button" class="btn btn-secondary btn-sm" data-action="retry-connect">${icon("refresh", 14)}<span>立即重试</span></button>` + "</div>" + "</div>";
     }
     if (!state.loadedOnce) {
         return '<div class="state-card">' + `<div class="state-icon">${icon("refresh", 22, "spin")}</div>` + '<h2 class="state-title">正在读取浏览器…</h2>' + "</div>";

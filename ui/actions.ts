@@ -7,7 +7,7 @@ import {
   checkExitIp,
   closeBrowser,
   followWindow,
-  HubError,
+  BrowsersError,
   revealCapture,
   shoot,
 } from "./api.ts";
@@ -26,7 +26,7 @@ export interface ActionDeps {
 }
 
 export function errMsg(e: unknown): string {
-  if (e instanceof HubError || e instanceof Error) return e.message;
+  if (e instanceof BrowsersError || e instanceof Error) return e.message;
   return String(e);
 }
 

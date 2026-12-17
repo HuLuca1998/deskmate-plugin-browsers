@@ -1,6 +1,6 @@
 import { connect } from "/__deskmate/sdk.js";
 import { createActions, errMsg } from "./actions.js";
-import { listBrowsers, setHubAccess, subscribe } from "./api.js";
+import { listBrowsers, setCaller } from "./api.js";
 import { renderCloseModal, renderLightboxModal } from "./modals.js";
 import { renderDetailBody, renderDetailHeader } from "./render-detail.js";
 import { renderBrowserList, renderEmptyOrDown, renderFilterBar, renderOfflineBanner, renderShellMarkup, renderTopbar } from "./render-shell.js";
@@ -10,7 +10,8 @@ const modalRootEl = document.getElementById("modal-root");
 const toastRootEl = document.getElementById("toast-root");
 const state = createState();
 const expandedInfoIds = new Set();
-let unsub = null;
+const POLL_MS = 4000;
+let live = false;
 let refreshTimer;
 let minuteTimer;
 let refreshInFlight = false;
@@ -143,11 +144,12 @@ async function fetchList() {
         if (refreshQueued) {
             refreshQueued = false;
             scheduleRefresh(80);
-        }
+        } else scheduleRefresh(POLL_MS);
     }
 }
 function scheduleRefresh(delayMs = 90) {
     clearTimeout(refreshTimer);
+    if (!live) return;
     refreshTimer = setTimeout(()=>{
         void fetchList();
     }, delayMs);
@@ -160,22 +162,9 @@ const actions = createActions({
     scheduleRefresh,
     toast
 });
-function startSubscription() {
-    if (unsub) return;
-    unsub = subscribe((summary)=>{
-        state.summary = summary;
-        state.connected = true;
-        scheduleRefresh(90);
-    }, (ok)=>{
-        const changed = state.connected !== ok;
-        state.connected = ok;
-        if (ok) {
-            state.connectError = "";
-            scheduleRefresh(40);
-        } else if (changed) {
-            renderAll();
-        }
-    });
+function startPolling() {
+    if (live) return;
+    live = true;
     scheduleRefresh(0);
     if (!minuteTimer) {
         minuteTimer = setInterval(()=>{
@@ -183,11 +172,8 @@ function startSubscription() {
         }, 60_000);
     }
 }
-function stopSubscription() {
-    if (unsub) {
-        unsub();
-        unsub = null;
-    }
+function stopPolling() {
+    live = false;
     clearTimeout(refreshTimer);
     refreshTimer = undefined;
     if (minuteTimer) {
@@ -280,8 +266,8 @@ function bindEvents() {
                     if (!state.closingId) clearModal();
                     break;
                 case "retry-connect":
-                    stopSubscription();
-                    startSubscription();
+                    stopPolling();
+                    startPolling();
                     break;
             }
             return;
@@ -302,7 +288,7 @@ function bindEvents() {
         }
     });
     window.addEventListener("pagehide", ()=>{
-        stopSubscription();
+        stopPolling();
         revokeAllShots(state);
     });
 }
@@ -320,20 +306,21 @@ async function boot() {
         const ctx = await connect();
         applyTheme(ctx.theme());
         ctx.onTheme(applyTheme);
-        setHubAccess(()=>ctx.call("browsers.hubAccess"));
+        setCaller((method, params)=>ctx.call(method, params));
+        ctx.onMessage("changed", ()=>scheduleRefresh(60));
         initialVisible = ctx.ui.visible();
         hasHostVisibility = true;
         ctx.ui.onVisibility((visible)=>{
-            if (visible) startSubscription();
-            else stopSubscription();
+            if (visible) startPolling();
+            else stopPolling();
         });
     } catch  {}
     if (!hasHostVisibility) {
         document.addEventListener("visibilitychange", ()=>{
-            if (document.visibilityState === "visible") startSubscription();
-            else stopSubscription();
+            if (document.visibilityState === "visible") startPolling();
+            else stopPolling();
         });
     }
-    if (initialVisible) startSubscription();
+    if (initialVisible) startPolling();
 }
 void boot();

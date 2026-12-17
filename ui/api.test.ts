@@ -1,6 +1,14 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { listBrowsers, readRow, readSummary, setHubAccess, subscribe } from "./api.ts";
+import {
+  closeBrowser,
+  jpegUrl,
+  listBrowsers,
+  readRow,
+  readSummary,
+  setCaller,
+  shoot,
+} from "./api.ts";
 
 test("一行：必填的缺了整行丢；可选的类型不对就不要", () => {
   const row = readRow({
@@ -46,46 +54,63 @@ test("汇总：四个数都得在", () => {
   assert.equal(readSummary({ total: 2, headed: 1, capture: 0 }), undefined);
 });
 
-test("页面用后台给的 loopback 地址和令牌读取列表、订阅 SSE", async (t) => {
-  const token = "a".repeat(64);
-  let available = false;
-  setHubAccess(async () => available ? { token, port: 47989 } : null);
-  const summary = { total: 0, headed: 0, capture: 0, orphan: 0 };
-  const get = t.mock.method(globalThis, "fetch", async () => Response.json({ rows: [], summary }));
-  let eventUrl: string | undefined;
-  let closed = false;
-  const original = globalThis.EventSource;
-  globalThis.EventSource = class extends EventTarget {
-    constructor(url: string) {
-      super();
-      eventUrl = url;
-    }
-    close() {
-      closed = true;
-    }
-  } as unknown as typeof EventSource;
-  t.after(() => { globalThis.EventSource = original; });
-
-  await assert.rejects(listBrowsers(), /后台服务没连上/);
-  assert.equal(get.mock.callCount(), 0);
-  const offline = new Promise<boolean>((resolve) => {
-    const unsubscribe = subscribe(() => {}, (connected) => {
-      resolve(connected);
-      queueMicrotask(unsubscribe);
-    });
+test("页面经 ctx.call 跑命令：没接上宿主时说清楚；回来的行逐项查", async () => {
+  setCaller(undefined);
+  await assert.rejects(listBrowsers(), /没接上 Deskmate/);
+  const calls: [string, unknown][] = [];
+  setCaller(async <T,>(method: string, params?: unknown) => {
+    calls.push([method, params]);
+    return {
+      rows: [{ id: "a", origin: { kind: "orphan" }, mode: "headless" }, { id: 1 }],
+      summary: { total: 1, headed: 0, capture: 0, orphan: 1 },
+    } as T;
   });
-  assert.equal(await offline, false);
-  assert.equal(eventUrl, undefined);
+  const r = await listBrowsers();
+  assert.deepEqual(calls, [["list", undefined]]);
+  assert.deepEqual(r.rows.map((x) => x.id), ["a"]);
+  assert.equal(r.summary.orphan, 1);
+});
 
-  available = true;
-  assert.deepEqual(await listBrowsers(), { rows: [], summary });
-  const args = get.mock.calls[0]?.arguments as unknown as [string, RequestInit];
-  assert.equal(args[0], "http://127.0.0.1:47989/api/browsers");
-  assert.equal(new Headers(args[1].headers).get("Authorization"), `Bearer ${token}`);
-  assert.equal(args[1].redirect, "error");
-  const stop = subscribe(() => {}, () => {});
-  await new Promise<void>((resolve) => setImmediate(resolve));
-  assert.equal(eventUrl, `http://127.0.0.1:47989/api/events?who=page&token=${token}`);
-  stop();
-  assert.equal(closed, true);
+class FakeApiError extends Error {
+  code: number;
+  constructor(code: number, msg: string) {
+    super(msg);
+    this.code = code;
+  }
+}
+
+test("命令抛的英文码翻成中文；宿主自己的错（超时、进程起不来）说是没答上来", async () => {
+  setCaller(async () => {
+    throw new FakeApiError(50214, "gone");
+  });
+  await assert.rejects(closeBrowser("a"), { message: "这个浏览器已经关了" });
+  setCaller(async () => {
+    throw new FakeApiError(50214, "agent-browser restarted the browser (unknown launch args)");
+  });
+  await assert.rejects(closeBrowser("a"), /重启/);
+  setCaller(async () => {
+    throw new FakeApiError(50003, "timeout");
+  });
+  await assert.rejects(closeBrowser("a"), /浏览器管家没答上来/);
+});
+
+test("截图：命令回 base64，页面换成 blob: 地址", async (t) => {
+  const made: Blob[] = [];
+  t.mock.method(URL, "createObjectURL", (b: Blob) => {
+    made.push(b);
+    return "blob:fake";
+  });
+  const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0x00, 0x7f]);
+  let params: unknown;
+  setCaller(async <T,>(_m: string, p?: unknown) => {
+    params = p;
+    return { at: 9, tabId: "t1", data: jpeg.toString("base64") } as T;
+  });
+  assert.deepEqual(await shoot("a", "t1"), { url: "blob:fake", at: 9, tabId: "t1" });
+  assert.deepEqual(params, { id: "a", tab: "t1" });
+  assert.deepEqual(new Uint8Array(await made[0]!.arrayBuffer()), new Uint8Array(jpeg));
+  assert.equal(made[0]?.type, "image/jpeg");
+  assert.equal(jpegUrl(""), "blob:fake");
+  setCaller(async <T,>() => ({ at: 1 }) as T);
+  await assert.rejects(shoot("a"), /回的数据不对/);
 });

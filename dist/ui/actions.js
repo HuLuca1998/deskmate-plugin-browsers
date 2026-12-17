@@ -1,7 +1,7 @@
-import { bringToFront, checkExitIp, closeBrowser, followWindow, HubError, revealCapture, shoot } from "./api.js";
+import { bringToFront, checkExitIp, closeBrowser, followWindow, BrowsersError, revealCapture, shoot } from "./api.js";
 import { pruneRemovedBrowsers, setShot } from "./state.js";
 export function errMsg(e) {
-    if (e instanceof HubError || e instanceof Error) return e.message;
+    if (e instanceof BrowsersError || e instanceof Error) return e.message;
     return String(e);
 }
 export function createActions(deps) {

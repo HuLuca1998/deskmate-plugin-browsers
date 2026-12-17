@@ -1,12 +1,13 @@
 /**
- * 「浏览器管家」菜单页入口：接 Deskmate SDK（主题 + 可见性）、订 hub 事件流、协调渲染与交互。
+ * 「浏览器管家」菜单页入口：接 Deskmate SDK（主题 + 可见性），看得见时每 4 秒跑一次 list 命令，
+ * 别处开了、关了浏览器（命令推 changed）马上重取；看不见就停，不让插件进程白跑。
  */
 // @ts-expect-error 由 Deskmate 插件宿主或本地预览服务在运行时提供
 import { connect } from "/__deskmate/sdk.js";
 import type { ToastLevel } from "./actions.ts";
 import { createActions, errMsg } from "./actions.ts";
 import type { BrowserRow } from "./api.ts";
-import { listBrowsers, setHubAccess, subscribe } from "./api.ts";
+import { listBrowsers, setCaller } from "./api.ts";
 import { renderCloseModal, renderLightboxModal } from "./modals.ts";
 import { renderDetailBody, renderDetailHeader } from "./render-detail.ts";
 import {
@@ -27,7 +28,10 @@ const toastRootEl = document.getElementById("toast-root") as HTMLElement;
 const state = createState();
 const expandedInfoIds = new Set<string>();
 
-let unsub: (() => void) | null = null;
+/** 看得见时多久取一次（标签页、内存、新开的会话） */
+const POLL_MS = 4000;
+
+let live = false;
 let refreshTimer: ReturnType<typeof setTimeout> | undefined;
 let minuteTimer: ReturnType<typeof setInterval> | undefined;
 let refreshInFlight = false;
@@ -175,12 +179,14 @@ async function fetchList(): Promise<void> {
     if (refreshQueued) {
       refreshQueued = false;
       scheduleRefresh(80);
-    }
+    } else scheduleRefresh(POLL_MS);
   }
 }
 
+/** 过一会儿再取一次；看不见时不取 */
 function scheduleRefresh(delayMs = 90): void {
   clearTimeout(refreshTimer);
+  if (!live) return;
   refreshTimer = setTimeout(() => {
     void fetchList();
   }, delayMs);
@@ -195,25 +201,9 @@ const actions = createActions({
   toast,
 });
 
-function startSubscription(): void {
-  if (unsub) return;
-  unsub = subscribe(
-    (summary) => {
-      state.summary = summary;
-      state.connected = true;
-      scheduleRefresh(90);
-    },
-    (ok) => {
-      const changed = state.connected !== ok;
-      state.connected = ok;
-      if (ok) {
-        state.connectError = "";
-        scheduleRefresh(40);
-      } else if (changed) {
-        renderAll();
-      }
-    },
-  );
+function startPolling(): void {
+  if (live) return;
+  live = true;
   scheduleRefresh(0);
   if (!minuteTimer) {
     minuteTimer = setInterval(() => {
@@ -222,11 +212,8 @@ function startSubscription(): void {
   }
 }
 
-function stopSubscription(): void {
-  if (unsub) {
-    unsub();
-    unsub = null;
-  }
+function stopPolling(): void {
+  live = false;
   clearTimeout(refreshTimer);
   refreshTimer = undefined;
   if (minuteTimer) {
@@ -320,8 +307,8 @@ function bindEvents(): void {
           if (!state.closingId) clearModal();
           break;
         case "retry-connect":
-          stopSubscription();
-          startSubscription();
+          stopPolling();
+          startPolling();
           break;
       }
       return;
@@ -350,7 +337,7 @@ function bindEvents(): void {
   });
 
   window.addEventListener("pagehide", () => {
-    stopSubscription();
+    stopPolling();
     revokeAllShots(state);
   });
 }
@@ -371,12 +358,13 @@ async function boot(): Promise<void> {
     const ctx = (await connect()) as PageContext;
     applyTheme(ctx.theme());
     ctx.onTheme(applyTheme);
-    setHubAccess(() => ctx.call<{ token: string; port: number } | null>("browsers.hubAccess"));
+    setCaller((method, params) => ctx.call(method, params));
+    ctx.onMessage("changed", () => scheduleRefresh(60));
     initialVisible = ctx.ui.visible();
     hasHostVisibility = true;
     ctx.ui.onVisibility((visible) => {
-      if (visible) startSubscription();
-      else stopSubscription();
+      if (visible) startPolling();
+      else stopPolling();
     });
   } catch {
     // 非宿主环境兜底继续用默认主题
@@ -384,12 +372,12 @@ async function boot(): Promise<void> {
 
   if (!hasHostVisibility) {
     document.addEventListener("visibilitychange", () => {
-      if (document.visibilityState === "visible") startSubscription();
-      else stopSubscription();
+      if (document.visibilityState === "visible") startPolling();
+      else stopPolling();
     });
   }
 
-  if (initialVisible) startSubscription();
+  if (initialVisible) startPolling();
 }
 
 void boot();

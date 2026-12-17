@@ -11,6 +11,8 @@ export interface HostTheme {
 
 export interface PageContext {
   call<T = unknown>(method: string, params?: unknown): Promise<T>;
+  /** 命令里 ctx.emit 推来的（别处开了、关了浏览器时推 changed） */
+  onMessage(topic: string, fn: (data: unknown) => void): () => void;
   theme(): HostTheme | undefined;
   onTheme(fn: (theme: HostTheme) => void): () => void;
   ui: {
