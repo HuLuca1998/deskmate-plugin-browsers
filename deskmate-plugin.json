@@ -1,13 +1,197 @@
 {
   "id": "browsers",
   "name": "浏览器管家",
-  "description": "看本机所有用 agent-browser 起的浏览器：开着几个、谁起的、在哪些页、走什么代理和出口 IP、抓包存在哪；无头的点一下截一张图看，不用的手动关掉。给 agent 一组工具：列浏览器、截图、起浏览器、透传 agent-browser 全部命令（自动带上原启动参数，不会把浏览器无意重启）、关浏览器。",
-  "version": "0.3.1",
+  "description": "看本机所有用 agent-browser 起的浏览器：开着几个、谁起的、在哪些页、走什么代理和出口 IP、抓包存在哪；无头的点一下截一张图看，不用的手动关掉。给 agent 一组工具：列浏览器、截图、起浏览器、透传 agent-browser 全部命令（自动带上原启动参数，不会把浏览器无意重启）、关浏览器、查抓包。",
+  "version": "0.4.0",
   "engines": {
-    "deskmate": "^2.0"
+    "deskmate": "^3.0"
   },
   "main": "dist/main.js",
   "ui": "dist/ui",
+  "permissions": {
+    "tools": true
+  },
+  "tools": [
+    {
+      "name": "browser_list",
+      "title": "列浏览器",
+      "description": "List every browser started with agent-browser on this machine (any agent, any terminal), plus capture-script browsers and orphans: id, session, headed/headless, proxy and exit IP, capture dir, open tabs.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "effect": "read"
+    },
+    {
+      "name": "browser_screenshot",
+      "title": "截一张",
+      "description": "Take one screenshot (JPEG) of a browser's current tab, or of a given tab id from browser_list. Does not touch the agent-browser session.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "tab": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "effect": "read"
+    },
+    {
+      "name": "browser_launch",
+      "title": "起浏览器",
+      "description": "Start a new agent-browser session. Returns the session name to pass to browser_cli. Headed windows follow the window size (no fixed viewport) unless a viewport is given.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string",
+            "description": "short name, letters/digits/-"
+          },
+          "url": {
+            "type": "string"
+          },
+          "headed": {
+            "type": "boolean"
+          },
+          "viewport": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            },
+            "minItems": 2,
+            "maxItems": 2
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "effect": "outward"
+    },
+    {
+      "name": "browser_cli",
+      "title": "发 agent-browser 命令",
+      "description": "Run any agent-browser command in a session, e.g. args [\"snapshot\",\"-i\"], [\"click\",\"@e1\"], [\"fill\",\"@e2\",\"text\"], [\"get\",\"url\"]. Do not pass --session; it is added. For a running session its launch flags (--headed, --proxy, --user-agent) are re-added automatically, so the browser is not restarted. Blocked: close --all, install, upgrade, chat, dashboard, auth save --password.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "session": {
+            "type": "string"
+          },
+          "args": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1
+          }
+        },
+        "required": [
+          "session",
+          "args"
+        ],
+        "additionalProperties": false
+      },
+      "effect": "outward"
+    },
+    {
+      "name": "browser_close",
+      "title": "关浏览器",
+      "description": "Close one browser by id from browser_list. Closing a browser someone else started interrupts them; say so to the owner.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "effect": "local"
+    },
+    {
+      "name": "capture_query",
+      "title": "查抓包",
+      "description": "Read what a capture browser recorded (mitmproxy traffic.mitm, readable while still recording). batch: a capture browser id from browser_list (cap:<name>) or a batch directory path. cmd: hosts = request count per host; api = non-static requests grouped by method+host+path with status codes; timeline = one line per request (time, method, url, status, bytes); show = full request/response headers and bodies for requests whose path matches `path`; grep = search urls and bodies for regex `grep`; ws = WebSocket connections and first n messages. Nothing is redacted. Narrow with host (regex), path (regex), n (rows), max (body chars).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "batch": {
+            "type": "string"
+          },
+          "cmd": {
+            "type": "string",
+            "enum": [
+              "hosts",
+              "api",
+              "timeline",
+              "show",
+              "grep",
+              "ws"
+            ]
+          },
+          "host": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "grep": {
+            "type": "string"
+          },
+          "n": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500
+          },
+          "max": {
+            "type": "integer",
+            "minimum": 100,
+            "maximum": 200000
+          }
+        },
+        "required": [
+          "batch",
+          "cmd"
+        ],
+        "additionalProperties": false
+      },
+      "effect": "read"
+    }
+  ],
+  "on": [
+    {
+      "command": "widget",
+      "visible": [
+        "browsers"
+      ],
+      "paths": [
+        "~/.agent-browser"
+      ]
+    }
+  ],
+  "commands": {
+    "browser_launch": {
+      "timeout": 120
+    },
+    "browser_cli": {
+      "timeout": 90
+    },
+    "capture_query": {
+      "timeout": 200
+    }
+  },
   "contributes": {
     "menu": [
       {
@@ -36,18 +220,6 @@
             2
           ]
         ]
-      }
-    ],
-    "mcp": [
-      {
-        "id": "hub",
-        "name": "浏览器管家",
-        "description": "列本机所有 agent-browser 浏览器、截图、起浏览器、透传 agent-browser 命令、关浏览器。",
-        "command": "node",
-        "args": [
-          "${plugin}/dist/hub/main.js"
-        ],
-        "keepAlive": true
       }
     ]
   }

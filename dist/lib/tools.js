@@ -1,25 +1,23 @@
 import { randomBytes } from "node:crypto";
-import { cli, closeBrowser, restarted, sessionArgs } from "./actions.js";
+import { cli, closeBrowser, restarted, sessionArgs, shoot } from "./actions.js";
 import { CAPTURE_CMDS, captureArgv, queryCapture, trafficFile } from "./capture.js";
-const PROTOCOL = "2025-06-18";
 const obj = (props, required = [])=>({
         type: "object",
         properties: props,
         required,
         additionalProperties: false
     });
-const TOOLS = [
+export const TOOL_SPECS = [
     {
         name: "browser_list",
+        title: "列浏览器",
         description: "List every browser started with agent-browser on this machine (any agent, any terminal), plus capture-script browsers and orphans: id, session, headed/headless, proxy and exit IP, capture dir, open tabs.",
         inputSchema: obj({}),
-        annotations: {
-            readOnlyHint: true,
-            openWorldHint: false
-        }
+        effect: "read"
     },
     {
         name: "browser_screenshot",
+        title: "截一张",
         description: "Take one screenshot (JPEG) of a browser's current tab, or of a given tab id from browser_list. Does not touch the agent-browser session.",
         inputSchema: obj({
             id: {
@@ -31,13 +29,11 @@ const TOOLS = [
         }, [
             "id"
         ]),
-        annotations: {
-            readOnlyHint: true,
-            openWorldHint: false
-        }
+        effect: "read"
     },
     {
         name: "browser_launch",
+        title: "起浏览器",
         description: "Start a new agent-browser session. Returns the session name to pass to browser_cli. Headed windows follow the window size (no fixed viewport) unless a viewport is given.",
         inputSchema: obj({
             label: {
@@ -59,14 +55,11 @@ const TOOLS = [
                 maxItems: 2
             }
         }),
-        annotations: {
-            readOnlyHint: false,
-            destructiveHint: false,
-            openWorldHint: true
-        }
+        effect: "outward"
     },
     {
         name: "browser_cli",
+        title: "发 agent-browser 命令",
         description: 'Run any agent-browser command in a session, e.g. args ["snapshot","-i"], ["click","@e1"], ["fill","@e2","text"], ["get","url"]. Do not pass --session; it is added. For a running session its launch flags (--headed, --proxy, --user-agent) are re-added automatically, so the browser is not restarted. Blocked: close --all, install, upgrade, chat, dashboard, auth save --password.',
         inputSchema: obj({
             session: {
@@ -83,14 +76,11 @@ const TOOLS = [
             "session",
             "args"
         ]),
-        annotations: {
-            readOnlyHint: false,
-            destructiveHint: false,
-            openWorldHint: true
-        }
+        effect: "outward"
     },
     {
         name: "browser_close",
+        title: "关浏览器",
         description: "Close one browser by id from browser_list. Closing a browser someone else started interrupts them; say so to the owner.",
         inputSchema: obj({
             id: {
@@ -99,14 +89,11 @@ const TOOLS = [
         }, [
             "id"
         ]),
-        annotations: {
-            readOnlyHint: false,
-            destructiveHint: true,
-            openWorldHint: false
-        }
+        effect: "local"
     },
     {
         name: "capture_query",
+        title: "查抓包",
         description: "Read what a capture browser recorded (mitmproxy traffic.mitm, readable while still recording). batch: a capture browser id from browser_list (cap:<name>) or a batch directory path. cmd: hosts = request count per host; api = non-static requests grouped by method+host+path with status codes; timeline = one line per request (time, method, url, status, bytes); show = full request/response headers and bodies for requests whose path matches `path`; grep = search urls and bodies for regex `grep`; ws = WebSocket connections and first n messages. Nothing is redacted. Narrow with host (regex), path (regex), n (rows), max (body chars).",
         inputSchema: obj({
             batch: {
@@ -141,10 +128,7 @@ const TOOLS = [
             "batch",
             "cmd"
         ]),
-        annotations: {
-            readOnlyHint: true,
-            openWorldHint: false
-        }
+        effect: "read"
     }
 ];
 const SESSION = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/;
@@ -186,19 +170,27 @@ const text = (t, isError = false)=>({
         } : {}
     });
 const str = (v)=>typeof v === "string" ? v : undefined;
-export async function callTool(hub, name, a) {
+export async function callTool(d, name, a) {
+    try {
+        return await runTool(d, name, a);
+    } catch (err) {
+        return text(err instanceof Error ? err.message : String(err), true);
+    }
+}
+async function runTool(d, name, a) {
     switch(name){
         case "browser_list":
             {
-                await hub.refreshWithTabs();
-                return text(hub.rows.length ? hub.rows.map(rowText).join("\n") : "No agent-browser browsers are running.");
+                const rows = await d.list(true);
+                return text(rows.length ? rows.map(rowText).join("\n") : "No agent-browser browsers are running.");
             }
         case "browser_screenshot":
             {
                 const id = str(a.id);
                 if (!id) return text("id is required", true);
-                if (!hub.find(id)) await hub.refresh();
-                const shot = await hub.shoot(id, str(a.tab));
+                const f = await d.find(id);
+                if (!f) return text(`No browser ${id}`, true);
+                const shot = await shoot(f, str(a.tab));
                 return {
                     content: [
                         {
@@ -222,7 +214,8 @@ export async function callTool(hub, name, a) {
                     ] : [],
                     "open",
                     url
-                ]);
+                ], 60_000, d.signal);
+                d.launched(session);
                 const vp = Array.isArray(a.viewport) ? a.viewport.map(Number) : undefined;
                 if (vp && vp.length === 2 && vp.every((n)=>Number.isInteger(n) && n > 0 && n < 10000)) await cli([
                     "--session",
@@ -231,7 +224,7 @@ export async function callTool(hub, name, a) {
                     "viewport",
                     String(vp[0]),
                     String(vp[1])
-                ]);
+                ], 30_000, d.signal);
                 else if (a.headed === true) await cli([
                     "--session",
                     session,
@@ -239,9 +232,8 @@ export async function callTool(hub, name, a) {
                     "viewport",
                     "0",
                     "0"
-                ]);
-                hub.markLaunched(session, "Deskmate");
-                await hub.refresh();
+                ], 30_000, d.signal);
+                await d.changed();
                 return text(`Started session ${session}. Use browser_cli with session "${session}".`);
             }
         case "browser_cli":
@@ -251,25 +243,24 @@ export async function callTool(hub, name, a) {
                 if (!session || !SESSION.test(session) || !args?.length) return text("session and args are required", true);
                 const why = blocked(args);
                 if (why) return text(why, true);
-                if (!hub.find(session)) await hub.refresh();
-                const f = hub.find(session);
+                const f = await d.find(session);
                 const out = await cli([
                     "--session",
                     session,
                     ...f ? sessionArgs(f, args) : args
-                ]);
+                ], 60_000, d.signal);
                 const warn = f && await restarted(f) ? "\n[warning] agent-browser restarted this browser; page state was lost." : "";
+                if (!f || args[0] === "close") await d.changed();
                 return text((out.trim() || "ok") + warn);
             }
         case "browser_close":
             {
                 const id = str(a.id);
                 if (!id) return text("id is required", true);
-                await hub.refresh();
-                const f = hub.find(id);
+                const f = await d.find(id);
                 if (!f) return text(`No browser ${id}`, true);
                 await closeBrowser(f);
-                await hub.refresh();
+                await d.changed();
                 return text(`Closed ${id}.`);
             }
         case "capture_query":
@@ -278,8 +269,7 @@ export async function callTool(hub, name, a) {
                 if (!batch) return text("batch is required", true);
                 let dir = batch;
                 if (!batch.includes("/")) {
-                    await hub.refresh();
-                    const row = hub.row(batch);
+                    const row = (await d.list(false)).find((r)=>r.id === batch);
                     if (!row?.capture) return text(`No capture browser ${batch}; pass the batch directory instead`, true);
                     dir = row.capture.dir;
                 }
@@ -294,59 +284,8 @@ export async function callTool(hub, name, a) {
                     max: typeof a.max === "number" ? a.max : undefined
                 });
                 if (typeof argv === "string") return text(argv, true);
-                try {
-                    return text((await queryCapture(file, argv)).trimEnd() || "(empty)");
-                } catch (e) {
-                    return text(e instanceof Error ? e.message : String(e), true);
-                }
+                return text((await queryCapture(file, argv, d.signal)).trimEnd() || "(empty)");
             }
     }
     return text(`Unknown tool ${name}`, true);
-}
-export async function handle(hub, msg) {
-    const id = msg.id;
-    if (id === undefined || id === null) return undefined;
-    const reply = (result)=>({
-            jsonrpc: "2.0",
-            id,
-            result
-        });
-    const params = msg.params ?? {};
-    switch(msg.method){
-        case "initialize":
-            return reply({
-                protocolVersion: typeof params.protocolVersion === "string" ? params.protocolVersion : PROTOCOL,
-                capabilities: {
-                    tools: {}
-                },
-                serverInfo: {
-                    name: "deskmate-browsers",
-                    version: "0.3.1"
-                }
-            });
-        case "ping":
-            return reply({});
-        case "tools/list":
-            return reply({
-                tools: TOOLS
-            });
-        case "tools/call":
-            {
-                const name = str(params.name) ?? "";
-                const args = params.arguments ?? {};
-                try {
-                    return reply(await callTool(hub, name, typeof args === "object" && args ? args : {}));
-                } catch (err) {
-                    return reply(text(err instanceof Error ? err.message : String(err), true));
-                }
-            }
-    }
-    return {
-        jsonrpc: "2.0",
-        id,
-        error: {
-            code: -32601,
-            message: "method not found"
-        }
-    };
 }

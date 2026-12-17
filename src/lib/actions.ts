@@ -4,7 +4,7 @@
  */
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { bringToFront, debugPortOf, listTabs } from "./cdp.ts";
+import { bringToFront, debugPortOf, listTabs, screenshot } from "./cdp.ts";
 import {
   type Found,
   flag,
@@ -19,12 +19,17 @@ import { psSnapshot } from "./scan.ts";
 const run = promisify(execFile);
 const AGENT_BROWSER = process.env.AGENT_BROWSER_BIN ?? "agent-browser";
 
-/** 调 agent-browser CLI；回 stdout，失败抛错带 stderr 最后几行 */
-export async function cli(args: string[], timeoutMs = 60_000): Promise<string> {
+/** 调 agent-browser CLI；回 stdout，失败抛错带 stderr 最后几行。signal：宿主不等了（超时）就停 */
+export async function cli(
+  args: string[],
+  timeoutMs = 60_000,
+  signal?: AbortSignal,
+): Promise<string> {
   try {
     const { stdout } = await run(AGENT_BROWSER, args, {
       timeout: timeoutMs,
       maxBuffer: 16 * 1024 * 1024,
+      ...(signal ? { signal } : {}),
     });
     return stdout;
   } catch (err) {
@@ -57,7 +62,7 @@ function kill(pid: number): void {
 /**
  * 起这个浏览器时的启动参数，从 Chrome 的命令行倒推。实测（agent-browser 0.27.1）：对一个会话发命令时
  * 不带它起的时候的启动参数，agent-browser 会按默认参数重启浏览器——有头的变无头、代理丢掉、页面全没。
- * 所以 hub 替谁发命令都带上这几样；倒推不出来的（--args 加的别的）发完再核对 Chrome 有没有换。
+ * 所以替谁发命令都带上这几样；倒推不出来的（--args 加的别的）发完再核对 Chrome 有没有换。
  */
 export function launchFlags(f: Found): string[] {
   const c = f.chrome?.command;
@@ -169,6 +174,22 @@ export async function followWindow(f: Found): Promise<void> {
     throw new Error(
       "agent-browser restarted the browser (unknown launch args)",
     );
+}
+
+export interface Shot {
+  at: number;
+  tabId: string;
+  jpeg: Buffer;
+}
+
+/** 截一张：默认当前页，也可以指定标签页。只连一下调试口，不碰 agent-browser 的会话 */
+export async function shoot(f: Found, tabId?: string): Promise<Shot> {
+  const port = debugPortOf(f.debugPort, f.userDataDir);
+  if (port === undefined) throw new Error("no debug port");
+  const tabs = await listTabs(port);
+  const tab = tabId ? tabs.find((t) => t.id === tabId) : tabs[0];
+  if (!tab?.ws) throw new Error("no tab");
+  return { at: Date.now(), tabId: tab.id, jpeg: await screenshot(tab.ws) };
 }
 
 /** 把当前页带到前面（有头的才有意义） */

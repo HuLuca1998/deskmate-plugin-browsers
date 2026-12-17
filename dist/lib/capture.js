@@ -37,7 +37,7 @@ export function captureArgv(a) {
     if (max !== undefined) out.push("--max", String(max));
     return out;
 }
-export function queryCapture(file, argv) {
+export function queryCapture(file, argv, signal) {
     const py = process.env.BROWSERS_CAPTURE_PYTHON;
     const [cmd, args] = py ? [
         py,
@@ -61,6 +61,9 @@ export function queryCapture(file, argv) {
         execFile(cmd, args, {
             timeout: TIMEOUT_MS,
             maxBuffer: 16 * 1024 * 1024,
+            ...signal ? {
+                signal
+            } : {},
             env: {
                 ...process.env,
                 PYTHONWARNINGS: "ignore",

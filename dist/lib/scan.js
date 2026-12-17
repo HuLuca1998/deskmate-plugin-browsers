@@ -43,6 +43,17 @@ export function maskProxy(s) {
 function shownArgs(command) {
     return command.replace(/(--proxy-server=)(\S+)/, (_, a, b)=>a + maskProxy(b)).slice(0, 4000);
 }
+export const GROWING_MS = 10_000;
+export function grow(prev, bytes, now) {
+    const next = prev && prev.bytes === bytes ? prev : {
+        bytes,
+        changedAt: now
+    };
+    return {
+        next,
+        growing: now - next.changedAt < GROWING_MS
+    };
+}
 export async function psSnapshot() {
     const { stdout } = await run("ps", [
         "-axww",
@@ -53,8 +64,11 @@ export async function psSnapshot() {
     });
     return stdout;
 }
-export async function scan(extra, withTabs) {
-    const found = findBrowsers(parsePs(await psSnapshot()), readSessions(), readCapFile);
+export async function discover() {
+    return findBrowsers(parsePs(await psSnapshot()), readSessions(), readCapFile);
+}
+export async function scan(extra, withTabs, found) {
+    found ??= await discover();
     const now = Date.now();
     const rows = await Promise.all(found.map(async (f)=>{
         const row = toRow(f, extra, now);
@@ -127,12 +141,12 @@ function toRow(f, extra, now) {
         try {
             bytes = fs.statSync(path.join(cap.dir, "traffic.mitm")).size;
         } catch  {}
-        const last = extra.lastBytes.get(f.id);
-        extra.lastBytes.set(f.id, bytes);
+        const g = grow(extra.bytes[f.id], bytes, now);
+        extra.bytes[f.id] = g.next;
         row.capture = {
             dir: cap.dir,
             bytes,
-            growing: last === undefined || bytes > last
+            growing: g.growing
         };
     } else if (f.proxyServer) {
         row.proxy = {

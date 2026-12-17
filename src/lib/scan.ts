@@ -1,6 +1,6 @@
 /**
  * 扫一遍本机的浏览器（Deskmate adr-029 §2、§4）：读会话文件、跑一次 ps、读抓包批次的 cap.json，
- * 拼成给页面和 agent 的 BrowserRow。只在有变化时、页面要时、agent 问时跑，不定时扫。
+ * 拼成给页面和 agent 的 BrowserRow。只在有人调的时候跑（页面看得见时、agent 问时、组件露着且会话目录变了时）。
  */
 import { execFile } from "node:child_process";
 import fs from "node:fs";
@@ -96,13 +96,33 @@ function shownArgs(command: string): string {
     .slice(0, 4000);
 }
 
+/** 抓包文件上次的大小和最后一次变大的时间：判断还在不在录 */
+export interface Growth {
+  bytes: number;
+  changedAt: number;
+}
+
+/** 最近这么久里变过就算还在涨（页面 4 秒取一次，留出余量） */
+export const GROWING_MS = 10_000;
+
+/** 新的大小 → 新的记录和「还在涨吗」。第一次见到算在涨 */
+export function grow(
+  prev: Growth | undefined,
+  bytes: number,
+  now: number,
+): { next: Growth; growing: boolean } {
+  const next =
+    prev && prev.bytes === bytes ? prev : { bytes, changedAt: now };
+  return { next, growing: now - next.changedAt < GROWING_MS };
+}
+
 export interface Extra {
   /** 经本插件起的：会话名 → 谁起的（给人看的一行） */
   launchedBy(session: string): string | undefined;
   /** 查过的出口 IP */
   exitIp(id: string): { ip: string; at: number } | undefined;
-  /** 上次看到的抓包文件大小，判断还在不在涨 */
-  lastBytes: Map<string, number>;
+  /** 抓包文件的大小记录：读上次的，这次的写回去（调用方存盘） */
+  bytes: Record<string, Growth>;
   memory: MemoryMeter;
 }
 
@@ -117,15 +137,17 @@ export async function psSnapshot(): Promise<string> {
   return stdout;
 }
 
+/** 认出现在开着的浏览器（一次 ps + 读会话文件和 cap.json），还没问调试口 */
+export async function discover(): Promise<Found[]> {
+  return findBrowsers(parsePs(await psSnapshot()), readSessions(), readCapFile);
+}
+
 export async function scan(
   extra: Extra,
   withTabs: boolean,
+  found?: Found[],
 ): Promise<{ rows: BrowserRow[]; found: Found[] }> {
-  const found = findBrowsers(
-    parsePs(await psSnapshot()),
-    readSessions(),
-    readCapFile,
-  );
+  found ??= await discover();
   const now = Date.now();
   const rows = await Promise.all(
     found.map(async (f) => {
@@ -204,13 +226,9 @@ function toRow(f: Found, extra: Extra, now: number): BrowserRow {
     try {
       bytes = fs.statSync(path.join(cap.dir, "traffic.mitm")).size;
     } catch {}
-    const last = extra.lastBytes.get(f.id);
-    extra.lastBytes.set(f.id, bytes);
-    row.capture = {
-      dir: cap.dir,
-      bytes,
-      growing: last === undefined || bytes > last,
-    };
+    const g = grow(extra.bytes[f.id], bytes, now);
+    extra.bytes[f.id] = g.next;
+    row.capture = { dir: cap.dir, bytes, growing: g.growing };
   } else if (f.proxyServer) {
     row.proxy = { server: maskProxy(f.proxyServer) };
   }

@@ -1,24 +1,8 @@
-export function readSummary(raw) {
-    if (typeof raw !== "object" || raw === null) return undefined;
-    const r = raw;
-    const n = (v)=>typeof v === "number" && Number.isInteger(v) && v >= 0 && v < 10_000 ? v : undefined;
-    const total = n(r.total);
-    const headed = n(r.headed);
-    const capture = n(r.capture);
-    const orphan = n(r.orphan);
-    if (total === undefined || headed === undefined || capture === undefined || orphan === undefined) return undefined;
-    return {
-        total,
-        headed,
-        capture,
-        orphan
-    };
-}
 export function widgetView(s) {
     if (!s) return {
         shape: "metrics",
         title: "浏览器",
-        subtitle: "后台服务没连上",
+        subtitle: "读不到浏览器列表",
         items: [
             {
                 label: "浏览器",

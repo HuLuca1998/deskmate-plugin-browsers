@@ -52,8 +52,12 @@ export function captureArgv(a: CaptureArgs): string[] | string {
   return out;
 }
 
-/** 跑一次查询，回文字（太长截到 OUTPUT_MAX） */
-export function queryCapture(file: string, argv: string[]): Promise<string> {
+/** 跑一次查询，回文字（太长截到 OUTPUT_MAX）。signal：宿主不等了就停 */
+export function queryCapture(
+  file: string,
+  argv: string[],
+  signal?: AbortSignal,
+): Promise<string> {
   const py = process.env.BROWSERS_CAPTURE_PYTHON;
   const [cmd, args] = py
     ? [py, [SCRIPT, file, ...argv]]
@@ -62,7 +66,7 @@ export function queryCapture(file: string, argv: string[]): Promise<string> {
     execFile(
       cmd,
       args,
-      { timeout: TIMEOUT_MS, maxBuffer: 16 * 1024 * 1024, env: { ...process.env, PYTHONWARNINGS: "ignore", PYTHONIOENCODING: "utf-8" } },
+      { timeout: TIMEOUT_MS, maxBuffer: 16 * 1024 * 1024, ...(signal ? { signal } : {}), env: { ...process.env, PYTHONWARNINGS: "ignore", PYTHONIOENCODING: "utf-8" } },
       (err, stdout, stderr) => {
         if (err) {
           const why = String(stderr).trim().split("\n").slice(-3).join(" ") || err.message;

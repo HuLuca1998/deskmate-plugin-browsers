@@ -1,15 +1,18 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { bringToFront, debugPortOf, listTabs } from "./cdp.js";
+import { bringToFront, debugPortOf, listTabs, screenshot } from "./cdp.js";
 import { flag, hasFlag, isChromeMain, looksAgentBrowser, parsePs } from "./procs.js";
 import { psSnapshot } from "./scan.js";
 const run = promisify(execFile);
 const AGENT_BROWSER = process.env.AGENT_BROWSER_BIN ?? "agent-browser";
-export async function cli(args, timeoutMs = 60_000) {
+export async function cli(args, timeoutMs = 60_000, signal) {
     try {
         const { stdout } = await run(AGENT_BROWSER, args, {
             timeout: timeoutMs,
-            maxBuffer: 16 * 1024 * 1024
+            maxBuffer: 16 * 1024 * 1024,
+            ...signal ? {
+                signal
+            } : {}
         });
         return stdout;
     } catch (err) {
@@ -110,6 +113,18 @@ export async function followWindow(f) {
         "0"
     ], 20_000);
     if (await restarted(f)) throw new Error("agent-browser restarted the browser (unknown launch args)");
+}
+export async function shoot(f, tabId) {
+    const port = debugPortOf(f.debugPort, f.userDataDir);
+    if (port === undefined) throw new Error("no debug port");
+    const tabs = await listTabs(port);
+    const tab = tabId ? tabs.find((t)=>t.id === tabId) : tabs[0];
+    if (!tab?.ws) throw new Error("no tab");
+    return {
+        at: Date.now(),
+        tabId: tab.id,
+        jpeg: await screenshot(tab.ws)
+    };
 }
 export async function front(f) {
     const port = debugPortOf(f.debugPort, f.userDataDir);

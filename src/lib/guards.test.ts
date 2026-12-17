@@ -2,8 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { launchFlags, sessionArgs } from "./actions.ts";
 import { readTabs } from "./cdp.ts";
-import { hostOk, originOk } from "./http.ts";
-import { blocked } from "./mcp.ts";
+import { blocked } from "./tools.ts";
 import { parseFootprint } from "./memory.ts";
 import type { Found } from "./procs.ts";
 import { maskProxy } from "./scan.ts";
@@ -62,16 +61,6 @@ test("透传拦截：关全部、安装升级、聊天看板、存密码、自�
     ["get", "--session=other"],
   ])
     assert.ok(blocked(bad), bad.join(" "));
-});
-
-test("只认插件页面的来源、本机的 Host", () => {
-  assert.equal(originOk("deskmate-plugin://browsers"), true);
-  assert.equal(originOk("deskmate-plugin://memory"), false);
-  assert.equal(originOk("https://evil.example"), false);
-  assert.equal(originOk(undefined), false);
-  assert.equal(hostOk("127.0.0.1:56321", 56321), true);
-  assert.equal(hostOk("localhost:56321", 56321), true);
-  assert.equal(hostOk("evil.example:56321", 56321), false);
 });
 
 test("标签页：只要页面，藏掉新标签页和扩展，调试地址不是本机的丢掉", () => {

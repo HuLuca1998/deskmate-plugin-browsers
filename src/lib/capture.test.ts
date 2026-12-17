@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { captureArgv, trafficFile } from "./capture.ts";
-import { callTool } from "./mcp.ts";
+import { callTool, type ToolDeps } from "./tools.ts";
 
 test("captureArgv 拼命令行、夹住数字、拒绝缺参", () => {
   assert.deepEqual(captureArgv({ cmd: "api", host: "x\\.com" }), ["api", "--host", "x\\.com"]);
@@ -37,14 +37,14 @@ test("capture_query 按浏览器 id 找批次目录，找不到给明白的错",
     { id: "cap:a", capture: { dir, bytes: 0, growing: false } },
     { id: "dm-x", capture: undefined },
   ];
-  const hub = { refresh: async () => {}, row: (id: string) => rows.find((r) => r.id === id) } as never;
-  const r1 = await callTool(hub, "capture_query", { batch: "dm-x", cmd: "hosts" });
+  const deps = { list: async () => rows } as unknown as ToolDeps;
+  const r1 = await callTool(deps, "capture_query", { batch: "dm-x", cmd: "hosts" });
   assert.equal(r1.isError, true);
   assert.match(say(r1), /No capture browser dm-x/);
-  const r2 = await callTool(hub, "capture_query", { batch: "cap:a", cmd: "hosts" });
+  const r2 = await callTool(deps, "capture_query", { batch: "cap:a", cmd: "hosts" });
   assert.match(say(r2), /No traffic.mitm in /);
   assert.ok(say(r2).includes(dir));
-  const r3 = await callTool(hub, "capture_query", { cmd: "hosts" });
+  const r3 = await callTool(deps, "capture_query", { cmd: "hosts" });
   assert.match(say(r3), /batch is required/);
   fs.rmSync(dir, { recursive: true });
 });
