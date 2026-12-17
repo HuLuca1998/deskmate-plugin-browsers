@@ -4,18 +4,34 @@
 
 - **菜单页**：开着几个、谁起的、有头无头、在哪些页、走什么代理和出口 IP、抓包存在哪；点「截一张」看一帧；有头的能跟随窗口、提到前面；能手动关。
 - **组件**：开着几个、有头几个、抓包几个，有孤儿时标红；数字变了才更新。
-- **给 agent 的工具**（MCP）：`browser_list`、`browser_screenshot`、`browser_launch`、`browser_cli`（透传 agent-browser 全部命令）、`browser_close`、`capture_query`（查抓包内容，不打码）。
-- **不浪费性能**：不传画面、不记操作、不定时扫进程。会话目录有变化才扫一次；菜单页开着时才取标签页、量内存。
+- **给 agent 的工具**（清单 `tools`）：`browser_list`、`browser_screenshot`、`browser_launch`、`browser_cli`（透传 agent-browser 全部命令）、`browser_close`、`capture_query`（查抓包内容，不打码）。
+- **不浪费性能**：没有常驻进程，不传画面、不记操作、不定时扫进程。有人调才起：菜单页看得见时每 4 秒取一次，组件露着时 `~/.agent-browser` 有变化才扫，agent 调工具时现扫；都没有时插件不占进程。
 
-需要 Deskmate 插件接口 2.0（`engines.deskmate: ^2.0`）。菜单页在 sandbox iframe 中运行，清单无需声明主机权限。
+需要 Deskmate 插件接口 3.0（`engines.deskmate: ^3.0`）。0.3.x 是 2.x 接口（常驻 hub + 本机 47981 端口），0.4.0 起不再开端口。菜单页在 sandbox iframe 中运行。
 
 ## 结构
 
+插件接口 3.0 下插件是一组命令（`src/main.ts` 导出 `commands`），宿主有调用时才起进程，跑完闲 30 秒就退。每条命令都现扫一遍，放在全新的进程里也跑得对。
+
 | 部分 | 在哪 | 干什么 |
 | --- | --- | --- |
-| hub | `src/hub/` → `dist/hub/main.js` | Node 进程，Deskmate 按清单 `contributes.mcp` 起它（插件开着就在）。stdin/stdout 是 MCP；同时在本机回环地址给页面和组件开接口 |
-| 后台 | `src/main.ts` | Node 后台，给菜单页提供 hub 连接凭据，并订阅 hub 推送来更新组件 |
-| 菜单页 | `ui/` | 只经 `ui/api.ts` 和 hub 说话 |
+| 命令 | `src/main.ts` → `dist/main.js` | 页面的按钮、组件的触发器、agent 的工具各对应一条命令 |
+| 扫描与动作 | `src/lib/` | 认浏览器（`procs.ts`、`scan.ts`）、调试口（`cdp.ts`）、关 / 跟随 / 置前 / 出口 IP（`actions.ts`）、工具（`tools.ts`）、查抓包（`capture.ts` + `capture.py`）、跨调用的状态（`state.ts`） |
+| 菜单页 | `ui/` | 只经 `ui/api.ts` 调命令（`ctx.call`） |
+
+| 命令 | 谁调 | 做什么 |
+| --- | --- | --- |
+| `list` | 菜单页，看得见时每 4 秒；别处开关了浏览器时马上 | 全部浏览器，带标签页和真实内存，回 `{ rows, summary }`（类型见 `ui/api.ts`） |
+| `widget` | 清单触发器：组件露出来时、露着且 `~/.agent-browser` 有变化时 | 现扫一遍，把开着 / 有头 / 抓包 / 孤儿交给组件 |
+| `shoot` | 菜单页「截一张」 | 截一帧，JPEG 用 base64 交回页面 |
+| `close` · `follow` · `front` · `exitIp` · `reveal` | 菜单页按钮 | 关掉 · 跟随窗口 · 提到前面 · 查出口 IP（回 `{ ip }`）· 访达里打开抓包目录 |
+| `browser_*`、`capture_query` | agent 调工具 | 同名工具；回 MCP 结果，出错回 `isError` |
+
+- 按钮命令出错 throw 英文码（`gone`、`no proxy`、`exit-ip-unknown`…），页面收到宿主的 50214 错误，`ui/api.ts` 转成中文。
+- 开了、关了浏览器的命令 `ctx.emit("changed")`，开着的菜单页马上重取；组件顺带更新（数字没变不交）。
+- 页面和组件都收起来时什么都不跑；没有要在没人看时做的事（不会自动关浏览器），所以没有不带 `visible` 的定时触发。
+
+**跨调用的状态**：经本插件起的会话记在数据目录 `launched.json`（会话没了就去掉）；查过的出口 IP、抓包文件上次的大小、上次交给组件的样子在缓存目录 `state.json`，清缓存后下次重建。0.3 的 hub 留在数据目录 `hub/` 下的令牌、端口文件，第一次运行时把里面的 `launched.json` 搬出来后整个删掉。量内存（`footprint`）每个浏览器 30 秒最多一次，缓存在进程里，进程保温时连着几次调用省得重量。
 
 ## 怎么认浏览器
 
@@ -29,29 +45,11 @@
 
 ## 坑：别让 agent-browser 把浏览器重启了
 
-实测 agent-browser 0.27.1：对一个开着的会话发命令时，**不带它起的时候的启动参数**（`--headed`、`--proxy` 等），它会按默认参数把浏览器重启——有头变无头、代理丢掉、页面全没。所以 hub 替谁发命令都从 Chrome 命令行倒推这几样带上（`launchFlags`），发完核对 Chrome 换没换进程号。关浏览器不走 CLI，按进程号关守护进程（它会带着 Chrome 一起退、清掉会话文件），关前都核对进程还是那一个，从不 `pkill`。
-
-## 本机 HTTP 接口
-
-hub 只监听 `127.0.0.1`，并校验 `Host` 以防 DNS 重绑定。CORS 接受 2.0 iframe 的 `Origin: null`、旧的 `deskmate-plugin://browsers` 和显式配置的调试来源。任何 opaque origin 都可能发出 `null`，实际读取、截图和操作请求均需令牌。预检只返回 CORS 响应。
-
-hub 的令牌、端口和发起人记录存放在状态目录。状态目录优先用 `BROWSERS_HUB_DIR`，其次用宿主提供的 `$DESKMATE_PLUGIN_DATA_DIR/hub`（后台用 `ctx.dataDir/hub`），最后回退到 `~/.deskmate/cache/plugins/browsers/hub`。由宿主提供数据目录时，清缓存不会删除 hub 的状态文件。hub 优先监听 `BROWSERS_HUB_PORT` 指定的端口。未指定时，`DESKMATE_MODE=normal` 或未设置运行模式用 `47981`，`dev` 和 `test` 用 `0` 让系统分配端口。
-
-hub 监听成功后原子写入实际端口到 `port` 文件，正常退出时删除它。`port` 和随机令牌文件 `http-token` 的权限均为 `0600`。后台每次连接或重连 SSE 时读取这两个文件，尚未就绪时每 3 秒重试。菜单页用 `ctx.call("browsers.hubAccess")` 从自己的后台取得端口和令牌，通过 `Authorization: Bearer <token>` 发送。原生 EventSource 无法设置请求头，因此仅 `GET /api/events` 也接受 `token` 查询参数。
-
-| 方法 | 路径 | 回 |
-| --- | --- | --- |
-| GET | `/api/browsers` | `{ rows: BrowserRow[], summary }`（类型见 `ui/api.ts`） |
-| GET | `/api/events?who=page\|widget` | SSE，有变化推 `changed`（带 summary）。`who=page` 连着时 hub 每 4 秒取一次标签页 |
-| POST | `/api/browsers/:id/shot?tab=` | 截一张，回 `{ at, tabId, bytes }` |
-| GET | `/api/browsers/:id/shot` | 最近一张 JPEG |
-| POST | `/api/browsers/:id/close` · `follow` · `front` · `exit-ip` · `reveal` | 关掉 · 跟随窗口 · 提到前面 · 查出口 IP（回 `{ ip }`）· 访达里打开抓包目录 |
-
-错误回 `{ error: "<英文码>" }`，`ui/api.ts` 转成中文。
+实测 agent-browser 0.27.1：对一个开着的会话发命令时，**不带它起的时候的启动参数**（`--headed`、`--proxy` 等），它会按默认参数把浏览器重启——有头变无头、代理丢掉、页面全没。所以替谁发命令都从 Chrome 命令行倒推这几样带上（`launchFlags`），发完核对 Chrome 换没换进程号。关浏览器不走 CLI，按进程号关守护进程（它会带着 Chrome 一起退、清掉会话文件），关前都核对进程还是那一个，从不 `pkill`。
 
 ## 查抓包（`capture_query`）
 
-`batch` 给 `browser_list` 里抓包浏览器的 id（`cap:<批次名>`，正在录的），或批次目录路径（录完的）。hub 调 `capture.py` 读批次里的 `traffic.mitm`：`hosts` 各域名次数 · `api` 非静态请求按方法+地址归并 · `timeline` 逐条 · `show` 请求响应的头和体全文 · `grep` 在地址和体里搜 · `ws` WebSocket 消息。录制中的文件也能读，尾部不完整就读到哪算哪。
+`batch` 给 `browser_list` 里抓包浏览器的 id（`cap:<批次名>`，正在录的），或批次目录路径（录完的）。命令调 `capture.py` 读批次里的 `traffic.mitm`：`hosts` 各域名次数 · `api` 非静态请求按方法+地址归并 · `timeline` 逐条 · `show` 请求响应的头和体全文 · `grep` 在地址和体里搜 · `ws` WebSocket 消息。录制中的文件也能读，尾部不完整就读到哪算哪。
 
 不打码：用户 2026-12-11 定了「抓包的所有内容都可以给ai」（Deskmate product.md 第 133 条）。体默认截到 2 万字，整段回复截到 10 万字。
 
@@ -61,20 +59,10 @@ hub 监听成功后原子写入实际端口到 `port` 文件，正常退出时�
 
 ```bash
 npm test               # 单测
-npm run build          # 编进 dist/（产物提交进仓库）
+npm run build          # 编进 dist/（产物提交进仓库），并把 src/lib/tools.ts 的 TOOL_SPECS 写进清单的 tools
 ```
 
-独立调试时可以用临时目录，并让系统分配端口（stdin 关了 hub 就退）：
-
-```bash
-scratch=$(mktemp -d)
-mkdir -p "$scratch/sessions"
-DESKMATE_MODE=dev BROWSERS_HUB_DIR="$scratch/hub" BROWSERS_HUB_PORT=0 \
-  AGENT_BROWSER_HOME="$scratch/sessions" \
-  BROWSERS_ALLOW_ORIGIN=http://localhost:5173 node src/hub/main.ts
-```
-
-直接请求调试 hub 时，从 `$scratch/hub` 读取端口和令牌，并在请求中发送令牌。可用 `AGENT_BROWSER_BIN` 指定 agent-browser 可执行文件。
+在 Deskmate 仓库根目录跑 `node scripts/plugin-check.mjs <本仓库>`：无头把菜单页、组件开一遍，再看没人用时插件进程有没有退掉。可用 `AGENT_BROWSER_BIN` 指定 agent-browser 可执行文件，`AGENT_BROWSER_HOME` 换会话目录（组件的触发器只听 `~/.agent-browser`）。
 
 ## 还没做
 
